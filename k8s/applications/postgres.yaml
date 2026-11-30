@@ -205,6 +205,28 @@ spec:
                 login: true
                 passwordSecret:
                   name: budget-temporal-db
+              # exporter app (yurifrl/jobs-exporter; exporter Application) login
+              # role: owns the `exporter` database. createrole because the app's
+              # migrate creates and alters the `exporter_readonly` role itself
+              # (not a managed role). Password lives in the `exporter` 1Password
+              # item (field EXPORTER_DB_PASSWORD); mirrored into the databases ns
+              # as `exporter-app-db` by an ExternalSecret in
+              # k8s/applications/exporter.yaml.
+              - name: exporter
+                ensure: present
+                login: true
+                createrole: true
+                passwordSecret:
+                  name: exporter-app-db
+              # exporter's own Temporal (exporter Application): owns the
+              # exporter_temporal + exporter_temporal_visibility databases.
+              # Password: `exporter` item field TEMPORAL_DB_PASSWORD, mirrored as
+              # `exporter-temporal-db` by exporter.yaml.
+              - name: exporter_temporal
+                ensure: present
+                login: true
+                passwordSecret:
+                  name: exporter-temporal-db
 
             # initdb bootstrap (runs ONCE at cluster creation as superuser).
             # The existing `pg` cluster already bootstrapped, so applying this
@@ -327,6 +349,19 @@ spec:
             - name: user_management
               ensure: present
               owner: user_management
+              databaseReclaimPolicy: retain
+            # exporter app database + its Temporal persistence/visibility.
+            - name: exporter
+              ensure: present
+              owner: exporter
+              databaseReclaimPolicy: retain
+            - name: exporter_temporal
+              ensure: present
+              owner: exporter_temporal
+              databaseReclaimPolicy: retain
+            - name: exporter_temporal_visibility
+              ensure: present
+              owner: exporter_temporal
               databaseReclaimPolicy: retain
 
           # ---------------------------------------------------------------------

@@ -1,0 +1,203 @@
+# exporter: job search + submission manager (github.com/yurifrl/jobs-exporter,
+# private). One Application: the app chart (deploy/chart in that repo: api,
+# worker, firecrawl, playwright, migrate Job, ExternalSecret `exporter`,
+# VirtualService exporter.syscd.tech), its OWN Temporal server (second source,
+# modelled on budget.yaml) and the support chart for the credentials around it.
+# The app uses Temporal's `default` namespace and no custom search attributes,
+# so there is no PostSync search-attributes job.
+#
+# Secrets: ONE 1Password item, `exporter` (vault `kubernetes`). The app chart's
+# ExternalSecret extracts only its own keys; EXPORTER_DB_PASSWORD and
+# TEMPORAL_DB_PASSWORD (Postgres role passwords) and ARGOCD_SSH_PRIVATE_KEY
+# (read-only deploy key on the repo) are used by the ExternalSecrets below.
+# Until the item exists, ExternalSecrets report SecretSyncedError and pods wait.
+#
+# Postgres: shared CNPG `pg`; roles + databases are in postgres.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: exporter
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: exporter
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    # The app chart, from the private repo (credential: `argocd-exporter` below).
+    - repoURL: git@github.com:yurifrl/jobs-exporter.git
+      targetRevision: main
+      path: deploy/chart
+      helm:
+        valueFiles:
+          - values.yaml
+
+    # Support chart: credentials and the Temporal UI route.
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            # CNPG declarative role password: basic-auth secret in the
+            # `databases` ns. postgres.yaml role `exporter` -> `exporter-app-db`.
+            - name: exporter-app-db-roles
+              namespace: databases
+              targetName: exporter-app-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: exporter
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: exporter
+                  property: EXPORTER_DB_PASSWORD
+            # Same for Temporal's role (postgres.yaml role exporter_temporal).
+            - name: exporter-temporal-db-roles
+              namespace: databases
+              targetName: exporter-temporal-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: exporter_temporal
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: exporter
+                  property: TEMPORAL_DB_PASSWORD
+            # Same password for the Temporal server/schema jobs (exporter ns).
+            - name: exporter-temporal-db
+              data:
+                - secretKey: password
+                  key: exporter
+                  property: TEMPORAL_DB_PASSWORD
+            # ArgoCD credential for the PRIVATE yurifrl/jobs-exporter repo
+            # (same shape as argocd-budget). Private key: 1Password item
+            # `exporter` field ARGOCD_SSH_PRIVATE_KEY; public half is a
+            # read-only deploy key on the repo. `type: git` is required.
+            - name: argocd-exporter
+              namespace: argocd
+              data:
+                - secretKey: sshPrivateKey
+                  key: exporter
+                  property: ARGOCD_SSH_PRIVATE_KEY
+              template:
+                metadata:
+                  labels:
+                    argocd.argoproj.io/secret-type: repository
+                data:
+                  type: git
+                  url: git@github.com:yurifrl/jobs-exporter.git
+                  sshPrivateKey: "{{ .sshPrivateKey }}"
+          virtualServices:
+            # Tailnet only (via the tailscale gateway): the Temporal UI has no
+            # auth of its own, so it must not be on cloudflare-proxied domains.
+            - name: exporter-temporal-ui
+              hosts:
+                - exporter-temporal.syscd.tech
+              service:
+                name: exporter-temporal-web
+                namespace: exporter
+                port: 8080
+
+    # exporter's own Temporal server (official temporalio/helm-charts), modelled
+    # on budget.yaml. Schema + namespace jobs are plain Jobs
+    # (useHelmHooks: false), not hooks, so they retry until the
+    # ExternalSecret-backed password exists instead of deadlocking a PreSync.
+    - repoURL: https://go.temporal.io/helm-charts
+      chart: temporal
+      targetRevision: 1.8.0 # appVersion 1.32.2
+      helm:
+        releaseName: exporter-temporal # -> Services exporter-temporal-{frontend,web,...}
+        valuesObject:
+          server:
+            replicaCount: 1
+            config:
+              logLevel: "info"
+              persistence:
+                # Fixed at cluster creation and immutable afterwards.
+                numHistoryShards: 512
+                defaultStore: default
+                visibilityStore: visibility
+                datastores:
+                  default:
+                    sql:
+                      createDatabase: false # CNPG Database CRs own creation
+                      manageSchema: true    # chart schema job sets up/updates
+                      pluginName: postgres12
+                      driverName: postgres12
+                      databaseName: exporter_temporal
+                      connectAddr: pg-rw.databases.svc.cluster.local:5432
+                      connectProtocol: tcp
+                      user: exporter_temporal
+                      existingSecret: exporter-temporal-db
+                      secretKey: password
+                      maxConns: 10
+                      maxIdleConns: 10
+                  visibility:
+                    sql:
+                      createDatabase: false
+                      manageSchema: true
+                      pluginName: postgres12
+                      driverName: postgres12
+                      databaseName: exporter_temporal_visibility
+                      connectAddr: pg-rw.databases.svc.cluster.local:5432
+                      connectProtocol: tcp
+                      user: exporter_temporal
+                      existingSecret: exporter-temporal-db
+                      secretKey: password
+                      maxConns: 5
+                      maxIdleConns: 5
+              namespaces:
+                create: true
+                useHelmHooks: false
+                namespace:
+                  - name: default
+                    retention: 14d
+            frontend:
+              replicaCount: 1
+              resources:
+                requests: { cpu: 25m, memory: 128Mi }
+                limits: { memory: 512Mi }
+            history:
+              replicaCount: 1
+              resources:
+                requests: { cpu: 50m, memory: 256Mi }
+                limits: { memory: 768Mi }
+            matching:
+              replicaCount: 1
+              resources:
+                requests: { cpu: 25m, memory: 128Mi }
+                limits: { memory: 512Mi }
+            worker:
+              replicaCount: 1
+              resources:
+                requests: { cpu: 25m, memory: 128Mi }
+                limits: { memory: 512Mi }
+          schema:
+            useHelmHooks: false
+          web:
+            enabled: true
+            replicaCount: 1
+            resources:
+              requests: { cpu: 10m, memory: 64Mi }
+              limits: { memory: 256Mi }
+          # Minimal admin tools: a single idle pod for `kubectl exec ... temporal`.
+          admintools:
+            enabled: true
+            resources:
+              requests: { cpu: 5m, memory: 32Mi }
+              limits: { memory: 128Mi }
+          # No Elasticsearch / Cassandra / MySQL: SQL (postgres12) visibility.
