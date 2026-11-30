@@ -194,6 +194,20 @@ spec:
                   - syscd
                 passwordSecret:
                   name: budget-app-db
+              # food-tracker app (yurifrl/food-tracker; food-tracker Application)
+              # login role. Uses the EXISTING `budget` database (owned by
+              # `syscd`) while both apps run on it: membership in `syscd` gives
+              # it syscd's rights on syscd-owned objects. Password lives in the
+              # `food-tracker` 1Password item (field DB_PASSWORD); mirrored into
+              # the databases ns as `food-tracker-app-db` by an ExternalSecret in
+              # k8s/applications/food-tracker.yaml.
+              - name: food_tracker_app
+                ensure: present
+                login: true
+                inRoles:
+                  - syscd
+                passwordSecret:
+                  name: food-tracker-app-db
               # budget's own Temporal (budget Application): owns the
               # budget_temporal + budget_temporal_visibility databases. Password
               # lives in the `budget` 1Password item (field
