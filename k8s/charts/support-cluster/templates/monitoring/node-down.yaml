@@ -76,12 +76,13 @@ spec:
             summary: "Node {{ `{{ $labels.node }}` }} is Unreachable"
             description: "Node {{ `{{ $labels.node }}` }} has been Unreachable for >5m. The node-controller has stopped receiving heartbeats — likely a network partition or kubelet crash."
 
-        # tk-pqp synthetic-fire test 2026-10-15: selector never matches (no
-        # series carries tk_pqp_synthetic), so absent()=1 immediately — the
-        # alert exercises its real for:10m wait and delivery path. REVERTED in
-        # the next commit after fire+delivery evidence.
+        # 2026-11-30: the tk-pqp synthetic-fire test selector
+        # (kube_node_info{tk_pqp_synthetic="2026-10-15"}) was left in after the
+        # 2026-10-15 test, so absent() was permanently true and this alert
+        # fired continuously. Restored to the documented intent: alert when
+        # kube_node_info itself stops being exported.
         - alert: KubeNodeMetricsAbsent
-          expr: absent(kube_node_info{tk_pqp_synthetic="2026-10-15"})
+          expr: absent(kube_node_info)
           for: 10m
           labels:
             severity: critical
