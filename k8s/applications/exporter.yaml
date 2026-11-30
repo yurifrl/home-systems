@@ -35,7 +35,7 @@ spec:
       labels:
         istio.io/dataplane-mode: ambient
   sources:
-    # The app chart, from the private repo (credential: `argocd-exporter` below).
+    # The app chart, from the private repo (credential: `argocd-exporter` in argo-support.yaml).
     - repoURL: git@github.com:yurifrl/jobs-exporter.git
       targetRevision: main
       path: deploy/chart
@@ -83,24 +83,6 @@ spec:
                 - secretKey: password
                   key: exporter
                   property: TEMPORAL_DB_PASSWORD
-            # ArgoCD credential for the PRIVATE yurifrl/jobs-exporter repo
-            # (same shape as argocd-budget). Private key: 1Password item
-            # `exporter` field ARGOCD_SSH_PRIVATE_KEY; public half is a
-            # read-only deploy key on the repo. `type: git` is required.
-            - name: argocd-exporter
-              namespace: argocd
-              data:
-                - secretKey: sshPrivateKey
-                  key: exporter
-                  property: ARGOCD_SSH_PRIVATE_KEY
-              template:
-                metadata:
-                  labels:
-                    argocd.argoproj.io/secret-type: repository
-                data:
-                  type: git
-                  url: git@github.com:yurifrl/jobs-exporter.git
-                  sshPrivateKey: "{{ .sshPrivateKey }}"
           virtualServices:
             # Tailnet only (via the tailscale gateway): the Temporal UI has no
             # auth of its own, so it must not be on cloudflare-proxied domains.

@@ -73,6 +73,23 @@ spec:
                   url: git@github.com:yurifrl/syscd-app.git
                   sshPrivateKey: "{{ .sshPrivateKey }}"
 
+            # Credential for the PRIVATE jobs-exporter repo: the `exporter` Application
+            # reads deploy/chart through it. Key: 1Password item `exporter`, field ARGOCD_SSH_PRIVATE_KEY.
+            - name: argocd-exporter
+              namespace: argocd
+              data:
+                - secretKey: sshPrivateKey
+                  key: exporter
+                  property: ARGOCD_SSH_PRIVATE_KEY
+              template:
+                metadata:
+                  labels:
+                    argocd.argoproj.io/secret-type: repository
+                data:
+                  type: git
+                  url: git@github.com:yurifrl/jobs-exporter.git
+                  sshPrivateKey: "{{ .sshPrivateKey }}"
+
             # Credential for the PRIVATE pvedial repo — pvedial installs its
             # own metrics exporter as an ArgoCD Application whose chart lives
             # in that repo (deploy/chart). Private key lives in 1Password
