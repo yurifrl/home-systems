@@ -184,6 +184,14 @@ configMaps: []
 # Reshapes the Crossplane HMACKey connection secret (longhorn-gcs-hmac, keys:
 # access_id/secret) into the AWS_* credential secret Longhorn needs. Requires
 # the kubernetes-longhorn-system ClusterSecretStore (support-cluster chart).
+# CNPG (pg cluster) Barman credentials on GCS S3-interop. Disabled until the
+# private values repo sets accessKeyId (postgres/support-values.yaml).
+cnpgBackupCredentials:
+  enabled: false
+  credentialSecret: "pg-backup-gcs"
+  hmacConnectionSecret: "cnpg-gcs-hmac"
+  accessKeyId: ""
+
 longhornBackupTarget:
   enabled: false
   credentialSecret: "longhorn-backup-credentials"

@@ -57,6 +57,9 @@ spec:
       chart: cluster
       targetRevision: "0.8.1"
       helm:
+        # PRIVATE: real bucket name + the backups.enabled switch.
+        valueFiles:
+          - $values/postgres/values.yaml
         # Pin the resource name to `pg` (otherwise it derives from the release
         # name). This is the CNPG Cluster name other apps connect to.
         valuesObject:
@@ -365,16 +368,45 @@ spec:
               databaseReclaimPolicy: retain
 
           # ---------------------------------------------------------------------
-          # BACKUPS — OPEN DECISION (CNPG-native, self-contained, NO external GCS).
-          # Left DISABLED so the Cluster is clean/valid today (a half-wired
-          # backup target makes the Cluster unhealthy). Pick one, then enable:
-          #   (i)  In-cluster MinIO as a Barman S3 target (preferred): deploy
-          #        MinIO, then set backups.enabled=true, provider=s3,
-          #        endpointURL=http://minio.minio.svc:9000, s3.bucket=cnpg,
-          #        and point secret at MinIO creds; add a scheduledBackups entry.
-          #   (ii) Longhorn CSI volume snapshots via a scheduledBackups entry
-          #        with method=volumeSnapshot (no object store needed).
-          # TODO(home-systems-jfr.4): choose (i) or (ii) and enable.
+          # BACKUPS: Barman object store on GCS (S3-interop): base backups + WAL
+          # archiving. Ready but OFF until GCP billing is re-enabled. The
+          # backups.enabled switch and bucket name live in the private values
+          # repo (postgres/values.yaml, which has the 3-step enable checklist);
+          # they are merged in via valueFiles above. Credentials come from the
+          # pg-backup-gcs secret (support chart source below).
           # ---------------------------------------------------------------------
           backups:
-            enabled: false
+            provider: s3
+            endpointURL: https://storage.googleapis.com
+            s3:
+              region: us-east1
+              path: /
+            secret:
+              create: false
+              name: pg-backup-gcs
+            wal:
+              compression: gzip
+              encryption: ""
+            data:
+              compression: gzip
+              encryption: ""
+            retentionPolicy: 14d
+            scheduledBackups:
+              - name: daily-backup
+                # CNPG cron has a seconds field: 03:00:00 daily.
+                schedule: "0 0 3 * * *"
+                backupOwnerReference: self
+                method: barmanObjectStore
+
+    # PRIVATE values (bucket name, backups switch, HMAC access ID).
+    - repoURL: git@github.com:yurifrl/home-systems-values.git
+      targetRevision: HEAD
+      ref: values
+    # Support chart: pg-backup-gcs ExternalSecret (gated by
+    # cnpgBackupCredentials.enabled in the private values).
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        valueFiles:
+          - $values/postgres/support-values.yaml
