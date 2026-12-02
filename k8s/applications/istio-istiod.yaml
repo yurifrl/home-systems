@@ -41,6 +41,25 @@ spec:
       valuesObject:
         profile: ambient
         pilot:
+          # 2026-12-02 outage: the single istiod sat on rpi01 (offsite, reaches
+          # the cluster over Tailscale), "Running" but unable to reach the kube
+          # API. It rejected every ztunnel login (token review timed out), so no
+          # new ambient pod got a network — cloudflare-tunnel crash-looped on DNS.
+          # Allow the control plane (macintel01 has the headroom) and prefer LAN
+          # nodes over rpi01.
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values: ["rpi01"]
           resources:
             requests:
               cpu: 250m
