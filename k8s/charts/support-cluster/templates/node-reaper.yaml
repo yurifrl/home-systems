@@ -89,6 +89,24 @@ spec:
           priorityClassName: platform-critical
           # No broad tolerations on purpose: this job must run on a HEALTHY node,
           # never get scheduled onto the NotReady node it is meant to reap.
+          # A NotReady node also carries not-ready/unreachable NoSchedule taints,
+          # which stay untolerated, so the two tolerations below cannot land it there.
+          #
+          # WHY these two (2026-12-02 outage): after a cluster-wide network drop
+          # tp1 came back Ready but kept the out-of-service taint, the other
+          # workers were at 99% memory requests, and platform-critical cannot
+          # preempt — so this pod sat Pending past its deadline on every run and
+          # the taint it exists to remove was never removed (19 pods Pending,
+          # argocd-repo-server included). The control plane always has room when
+          # the API is up, and a Ready node still holding our own taint is
+          # exactly the node that needs the untaint.
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+            - key: node.kubernetes.io/out-of-service
+              operator: Exists
+              effect: NoExecute
           containers:
             - name: reaper
               image: {{ .Values.nodeReaper.image }}
