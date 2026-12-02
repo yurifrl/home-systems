@@ -334,6 +334,7 @@ Additional docs in `docs/`:
 - Apply Kubernetes changes through GitOps: commit and push them, then let ArgoCD reconcile.
 - When the user authorizes a task with “go”, “proceed”, or “commit and push”, that approval covers retries, follow-up fixes, verification, and the final push for that task. Do not ask again unless a genuinely new destructive action falls outside the approved scope.
 - Don't cordon or pin things, with exeption of things that are pinned because they depend on hardware like a zigbee dongle or a gpu.
+- **Never taint a node unless the user explicitly tells you to. A taint is not a fix.** Don't add taints by hand, and don't propose tainting as a remedy. If a healthy (Ready) node carries a stale taint that is blocking scheduling, remove it and fix whatever left it there.
 
 ## Kubernetes Contexts
 
