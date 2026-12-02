@@ -13,6 +13,11 @@ metadata:
   {{- end }}
 spec:
   hostname: {{ required "hostname must be set" .hostname }}
+  {{- with $.Values.tailscale.subnetRouterProxyClass }}
+  {{- if .enabled }}
+  proxyClass: {{ .name }}
+  {{- end }}
+  {{- end }}
   tags:
     - tag:k8s
   subnetRouter:
@@ -23,5 +28,35 @@ spec:
     {{- range .advertiseRoutes }}
     - {{ . | quote }}
     {{- end }}
+{{- end }}
+{{- end }}
+{{- with .Values.tailscale.subnetRouterProxyClass }}
+{{- if .enabled }}
+---
+# A subnet router can only forward to networks its node is physically on.
+# 2026-12-02 outage: the connector pod had no placement rule, got rescheduled
+# onto rpi01 (offsite, 192.168.9.0/24) and became the tailnet's primary route
+# for the home LAN 192.168.68.0/24. rpi01 runs --accept-routes, so it sent its
+# own traffic for the control plane (192.168.68.91) to that pod, which could
+# not deliver it. Every pod on rpi01 lost the kube API — istiod and the ArgoCD
+# controller included — which took the ambient mesh, cloudflare-tunnel and
+# GitOps down with it. This is a network-topology dependency, same class as a
+# hardware pin.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: {{ .name }}
+spec:
+  statefulSet:
+    pod:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      {{- toYaml .offLanNodes | nindent 22 }}
 {{- end }}
 {{- end }}

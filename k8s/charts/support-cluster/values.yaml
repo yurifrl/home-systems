@@ -110,6 +110,13 @@ longhornNodeScheduling:
 
 # Tailscale
 tailscale:
+  # Keeps subnet-router (Connector) pods off nodes that are not on the home
+  # LAN; see templates/tailscale/connector.yaml for the 2026-12-02 rationale.
+  subnetRouterProxyClass:
+    enabled: true
+    name: lan-subnet-router
+    offLanNodes:
+      - rpi01
   connectors:
     - hostname: tailscale-1
       advertiseRoutes:
