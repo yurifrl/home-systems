@@ -190,7 +190,7 @@ spec:
                 namespace: food-tracker
                 port: 80
             # Per-host Cloudflare Access BYPASS (home-systems-values): the API
-            # does its own authz (Google session + AUTH_ALLOWED_EMAILS).
+            # does its own authz (Google sign-in for active users managed in the admin).
             - name: food-tracker-api
               hosts:
                 - food-api.syscd.live
