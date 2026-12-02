@@ -1,0 +1,217 @@
+# food-tracker (yurifrl/food-tracker): Food Tracker web + API, no worker,
+# no admin, no Temporal. Shares only the CNPG `pg` cluster and the existing
+# `budget` database (role food_tracker_app, member of syscd) with syscd.
+# Secrets: 1Password item `food-tracker` (vault Kubernetes). Image tags come
+# from yurifrl/food-tracker k8s/values.yaml (bumped by its deploy workflow).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: food-tracker
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: food-tracker
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    # Support chart: Deployments + Services + istio VirtualServices +
+    # ExternalSecrets.
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        # Image tags come from the food-tracker repo's k8s/values.yaml
+        # (`imageTags`, a map keyed by Deployment name, rewritten by that repo's
+        # deploy.yml on every main push; the `ref: values` source at the bottom).
+        # The chart's deployment template prefers `imageTags[<name>]` over the
+        # declared deployments[].image.tag, so the tags below are only the
+        # fallback for a Deployment missing from that map. Do not bump them
+        # here.
+        valueFiles:
+          - $values/k8s/values.yaml
+        valuesObject:
+          externalSecrets:
+            # App env (every key of the 1Password item `food-tracker`).
+            - name: food-tracker
+            # CNPG declarative role password: basic-auth secret in the
+            # `databases` ns (the pg cluster's ns). postgres.yaml points the
+            # `food_tracker_app` role's passwordSecret at the resulting
+            # `food-tracker-app-db` secret.
+            - name: food-tracker-app-db-roles
+              namespace: databases
+              targetName: food-tracker-app-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: food_tracker_app
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: food-tracker
+                  property: DB_PASSWORD
+            # ArgoCD credential for the PRIVATE yurifrl/food-tracker repo (the
+            # `ref: values` source below). Same shape as argocd-budget; kept
+            # here so this app's pending secret never shows up on another
+            # Application. Private key: 1Password item `food-tracker` (field
+            # ARGOCD_SSH_PRIVATE_KEY), public half is the read-only deploy key on
+            # the repo (scripts/create-1password-item.sh creates both).
+            # `type: git` is required.
+            - name: argocd-food-tracker
+              namespace: argocd
+              data:
+                - secretKey: sshPrivateKey
+                  key: food-tracker
+                  property: ARGOCD_SSH_PRIVATE_KEY
+              template:
+                metadata:
+                  labels:
+                    argocd.argoproj.io/secret-type: repository
+                data:
+                  type: git
+                  url: git@github.com:yurifrl/food-tracker.git
+                  sshPrivateKey: "{{ .sshPrivateKey }}"
+          deployments:
+            # Expo web export served by busybox httpd on :8080
+            # (docker/Dockerfile.web; the API URL is baked in at build time and
+            # already defaults to https://food-api.syscd.live).
+            - name: food-tracker-web
+              image:
+                repository: ghcr.io/yurifrl/food-tracker-web
+                tag: "latest"
+                pullPolicy: Always
+              # Multi-arch image (amd64+arm64): no node/arch pin.
+              containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+            # Bun + Hono API (bun src/index.ts; API_PORT 3200 in the image).
+            # ONE replica: the own-key (BYOK) round registry is a per-process
+            # Map (api/src/health/llm/delegated.ts, created once at boot), so a
+            # second replica would not see the round a live turn opened.
+            - name: food-tracker-api
+              replicas: 1
+              image:
+                repository: ghcr.io/yurifrl/food-tracker-api
+                tag: "latest"
+                pullPolicy: Always
+              containerPort: 3200
+              # /healthz, not /health: the Health feature owns /health and gates
+              # it behind a session.
+              readinessProbe:
+                httpGet:
+                  path: /healthz
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              envFrom:
+                - secretRef:
+                    name: food-tracker
+              env:
+                - name: APP_BASE_URL
+                  value: https://food.syscd.live
+                - name: API_BASE_URL
+                  value: https://food-api.syscd.live
+                # Cookie `food_tracker_session` (distinct from syscd's) on
+                # .syscd.live.
+                - name: COOKIE_DOMAIN
+                  value: .syscd.live
+                # The admin SPA calls the API cross-origin (CORS + cookie).
+                - name: ADMIN_ORIGIN
+                  value: https://food-admin.syscd.live
+                # `0` seeds the bundled catalog at boot instead of running the
+                # full USDA ingest; syscd still owns the catalog tables while
+                # both apps run on them (plan section 7).
+                - name: HEALTH_INGEST_ON_BOOT
+                  value: "0"
+            # Admin SPA (Vite static build, busybox httpd on :8080): Users and
+            # Features pages, behind Cloudflare Access (Admin policy) on
+            # food-admin.syscd.live.
+            - name: food-tracker-admin
+              image:
+                repository: ghcr.io/yurifrl/food-tracker-admin
+                tag: latest
+                pullPolicy: Always
+              containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          services:
+            - name: food-tracker-web
+              port: 80
+              targetPort: http
+            - name: food-tracker-api
+              port: 3200
+              targetPort: http
+            - name: food-tracker-admin
+              port: 80
+              targetPort: http
+          virtualServices:
+            - name: food-tracker-web
+              hosts:
+                - food.syscd.live
+                - food.syscd.tech
+              service:
+                name: food-tracker-web
+                namespace: food-tracker
+                port: 80
+            # Per-host Cloudflare Access BYPASS (home-systems-values): the API
+            # does its own authz (Google sign-in for active users managed in the admin).
+            - name: food-tracker-api
+              hosts:
+                - food-api.syscd.live
+              service:
+                name: food-tracker-api
+                namespace: food-tracker
+                port: 3200
+            # food-admin.syscd.live: Cloudflare Access Admin policy
+            # (home-systems-values); food-admin.syscd.tech is tailnet-only.
+            - name: food-tracker-admin
+              hosts:
+                - food-admin.syscd.live
+                - food-admin.syscd.tech
+              service:
+                name: food-tracker-admin
+                namespace: food-tracker
+                port: 80
+    # The app repo itself: only for k8s/values.yaml (the image pin), read through
+    # the `argocd-food-tracker` repository secret above. If that credential
+    # breaks, manifest generation fails for the WHOLE app (pods keep running the
+    # last synced tags).
+    - repoURL: git@github.com:yurifrl/food-tracker.git
+      targetRevision: main
+      ref: values
