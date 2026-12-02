@@ -149,6 +149,63 @@ spec:
                 # both apps run on them (plan section 7).
                 - name: HEALTH_INGEST_ON_BOOT
                   value: "0"
+                # Anthropic without a stored key (food-tracker docs/deploy.md
+                # step 11): the pod's service-account token is exchanged for
+                # short-lived access as the Console service account
+                # food-tracker-operator. None of these ids is a secret. They
+                # live here, not in 1Password, so the whole set changes
+                # together (a half-set config refuses to boot). Explicit env
+                # wins over envFrom, so the empty key below turns federation on
+                # even if the 1Password item still carries a key.
+                - name: ANTHROPIC_API_KEY
+                  value: ""
+                - name: ANTHROPIC_ORGANIZATION_ID
+                  value: f4fc873e-ba54-4cbc-8b28-9b1ef80ffdfe
+                - name: ANTHROPIC_WORKSPACE_ID
+                  value: wrkspc_016whcVEpuU2aK2ktsWGBHk9
+                - name: ANTHROPIC_FEDERATION_RULE_ID
+                  value: fdrl_01VLLhE6SZ4JtPeYfUk4LNte
+                - name: ANTHROPIC_SERVICE_ACCOUNT_ID
+                  value: svac_016s6A1ibrp9peHfBHHZD2Ht
+                - name: ANTHROPIC_IDENTITY_TOKEN_FILE
+                  value: /var/run/secrets/anthropic/token
+                # "Link your Claude organization" (docs/deploy.md step 12): the
+                # Console OAuth app "Food Tracker for Claude", in testing.
+                - name: CLAUDE_OAUTH_CLIENT_ID
+                  value: clid_017uUUhmHD5RYshyZcvTkAc7
+                - name: CLAUDE_OAUTH_REDIRECT_URI
+                  value: https://food-api.syscd.live/auth/claude/callback
+                - name: CLAUDE_OAUTH_ASSERTION_FILE
+                  value: /var/run/secrets/claude-oauth/token
+              # Two projected service-account tokens, one per audience the
+              # Console expects: the federation rule (Anthropic's default
+              # audience) and the OAuth app's client assertion. The Console
+              # issuer `home-cluster` allows a lifetime of one hour at most and
+              # matches the subject system:serviceaccount:food-tracker:default,
+              # so this pod must keep running as the namespace's default
+              # service account.
+              volumes:
+                - name: anthropic-token
+                  projected:
+                    sources:
+                      - serviceAccountToken:
+                          path: token
+                          audience: https://api.anthropic.com
+                          expirationSeconds: 3600
+                - name: claude-oauth-token
+                  projected:
+                    sources:
+                      - serviceAccountToken:
+                          path: token
+                          audience: https://auth.claude.com
+                          expirationSeconds: 3600
+              volumeMounts:
+                - name: anthropic-token
+                  mountPath: /var/run/secrets/anthropic
+                  readOnly: true
+                - name: claude-oauth-token
+                  mountPath: /var/run/secrets/claude-oauth
+                  readOnly: true
             # Admin SPA (Vite static build, busybox httpd on :8080): Users and
             # Features pages, behind Cloudflare Access (Admin policy) on
             # food-admin.syscd.live.
