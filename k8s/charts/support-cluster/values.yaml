@@ -64,7 +64,6 @@ limitRanges:
     - mosquitto
     - obs
     - obsidian
-    - ourtube
     - syscd-app
     - zigbee2mqtt
 

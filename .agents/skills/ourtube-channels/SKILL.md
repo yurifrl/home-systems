@@ -1,27 +1,31 @@
 ---
 name: ourtube-channels
-description: Use when the user says "add youtube", "add youtube channel", "add channel", or mentions a YouTube URL/@handle to subscribe. Covers adding, removing, or editing YouTube channels for the ourtube app (the channel list in k8s/applications/ourtube.yaml).
+description: Use when the user says "add youtube", "add youtube channel", "add channel", or mentions a YouTube URL/@handle to subscribe. Covers adding or removing YouTube channels in OurTube, which now lives inside syscd-app.
 ---
 
-# Ourtube Channels
+# OurTube Channels
 
-Ourtube's channel list is declared in `k8s/applications/ourtube.yaml` under
-`spec.sources[0].helm.valuesObject.channels`. Each entry is `name` + `channelId`
-(the `UC...` id, not the `@handle`). ArgoCD auto-syncs the app, so a committed
-edit is the only step.
+OurTube is part of syscd-app. Subscriptions live in its Postgres database, per
+account. Nothing in this repo holds the channel list any more: the standalone
+`ourtube` app and its `channels` values were removed.
 
-## Add a channel
+## Add or remove a channel
 
-1. Resolve the `@handle` (or channel URL) to its `UC...` id:
-   ```bash
-   curl -sL "https://www.youtube.com/@HANDLE" \
-     | grep -oE '"externalId":"UC[^"]+"' | head -1
-   ```
-2. Append an entry under `channels:` in `k8s/applications/ourtube.yaml`:
-   ```yaml
-            - name: Human Readable Name
-              channelId: UCxxxxxxxxxxxxxxxxxxxxxx
-   ```
-3. Commit + push. ArgoCD syncs ourtube automatically.
+Use any of these; they all go through the syscd API:
 
-Removing a channel = delete its two lines. Editing = change `name`/`channelId`.
+- The app: OurTube, Settings, Subscriptions (paste a channel link, an @handle,
+  or any video link).
+- The CLI, from the syscd-app repo after `bun run cli login`:
+  ```bash
+  bun run cli ourtube subscriptions subscribe --url "@HANDLE"
+  bun run cli ourtube subscriptions unsubscribe --channelId UCxxxxxxxxxxxxxxxxxxxxxx
+  ```
+- The MCP tool `ourtube_subscriptions_subscribe`.
+
+The server resolves handles and links itself; no channel id lookup is needed.
+
+## The seed list
+
+`k8s/applications/syscd-app.yaml` has an `ourtube-channels` ConfigMap. It is a
+default for a fresh database only: the API applies it at boot when the owner
+account has no subscriptions. Editing it does not change an existing account.
