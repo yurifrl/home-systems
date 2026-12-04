@@ -31,15 +31,14 @@ tags: [dns, domains, istio, cert-manager, external-dns, cloudflare, tailscale]
   points at it: `AX_SERVER` (plain HTTP), the hermes `base_url`, `OLLAMA_HOST`,
   and mail to `yuri@syscd.tech` (ACME contact and dex login email).
 
-## Decisions needed
+## Decisions (answered 2026-12-04)
 
-1. **Who gets the `*.syscd.space` wildcard.** Recommended: the cluster takes the
-   wildcard (unproxied A to `192.168.68.201`), and the four workstation hosts
-   become explicit proxied CNAMEs to the workstation tunnel. Explicit records
-   beat the wildcard, and Cloudflare Access only applies to proxied hosts, so
-   both roles coexist.
-2. **What replaces `yuri@syscd.tech`** as the ACME contact and the dex login
-   email. It has to be a mailbox that receives mail.
+1. **Workstation use of `syscd.space` is removed**, to be solved later: the
+   `herdr`, `board-games`, `tilt` and `incidents-admin` tunnel hosts go away.
+   The cluster takes the `*.syscd.space` wildcard (unproxied A to
+   `192.168.68.201`).
+2. **`cert@yurifrl.dev` replaces `yuri@syscd.tech`** as the ACME contact and
+   the dex login email.
 
 ## Step 0: outside git (yours)
 
@@ -50,6 +49,9 @@ tags: [dns, domains, istio, cert-manager, external-dns, cloudflare, tailscale]
   (`cloudflare-api-token-secret`), and the Crossplane Cloudflare provider.
 - Remove the `syscd.tech` zone from Cloudflare if it is still listed.
 - Check: `dig +short NS syscd.space` returns Cloudflare nameservers.
+- Status 2026-12-04 19:35: zone reported added, but the registry still
+  delegates to `garrett` / `norah` and both answer REFUSED. The new zone most
+  likely got a different nameserver pair; set that pair at Namecheap.
 
 ## Step 1: cluster edge (this repo)
 
@@ -93,15 +95,14 @@ update.
 | `docs/syscd-temporal-rollout.md`, `k8s/charts/hermes/MERGE_NOTES.md` | doc text |
 | `k8s/lib/{youtube-to-text,promlens,ynabu,yagp,envoy-filter-poc}.yaml` | archived apps, not deployed; update for consistency |
 
-`board-games.syscd.space` is the workstation dev host and `bg.syscd.space` the
-cluster one, so they do not collide.
-
 ## Step 4: other repositories
 
 | Repo | File | Change |
 | --- | --- | --- |
 | `home-systems-values` | `hermes/values.yaml` | hosts `hermes`, `hermes-pages` |
-| `home-systems-values` | `cloudflare-access/values.yaml` | `bg-admin.syscd.tech` Access app (rename or drop: the host is unproxied, so Access never applied); restore the four workstation CNAMEs in `dnsRecords`; replace the "domain is dead" note; comments |
+| `home-systems-values` | `cloudflare-access/values.yaml` | `bg-admin.syscd.tech` Access app (drop: the host is unproxied, so Access never applied); remove the `syscd-space` wildcard and `herdr` Access apps (deletionPolicy is Delete, so they are deleted in Cloudflare); `dnsRecords` stays empty; replace the "domain is dead" note; comments |
+| `nixos` | `modules/workstation/cloudflared.nix` | remove the four `*.syscd.space` ingress hosts |
+| `nixos` | `configuration-workstation.nix`, `modules/workstation/herdr-phone.nix` | `services.herdrPhone.enable = false` (its public URL and Access audience are gone); comments |
 | `nixos` | `modules/gatus/config.yaml` | 6 monitor URLs (`alertmanager`, `ha`, `prometheus`, `zigbee2mqtt`, `httpbin`); comment |
 | `nixos` | `docs/DEPLOYMENT-CHECKLIST.md` | domain list |
 | `pvedial` | `README.md`, `internal/alertmanager/alertmanager.go` | example URL in docs and comments only |
@@ -132,7 +133,8 @@ Historical records keep the old name: `.agents/postmortems/2026-08-11-*`
 - `dig +short argocd.syscd.space` returns `192.168.68.201`.
 - From a tailnet device, `https://argocd.syscd.space`, `https://temporal.syscd.space`
   and `http://ax.syscd.space:18080` answer.
-- `herdr.syscd.space` reaches the workstation through Cloudflare Access.
+- No `herdr`, `board-games`, `tilt` or `incidents-admin` host on `syscd.space`
+  in nixos or the Access values.
 - `kubectl get virtualservices -A` shows no `.syscd.tech` host.
 - ArgoCD: `support-cluster`, `external-dns`, `istio-gateway`, `dns-records` and
   every touched application Synced and Healthy.
