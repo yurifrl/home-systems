@@ -97,6 +97,10 @@ machine:
   nodeLabels:
     syscd.dev/storage: tp1
     node.longhorn.io/create-default-disk: "true"
+    # atelet DaemonSet and the gvisor WorkerPool pin to this label (generic
+    # capability marker, never a version). tp1 is arm64: agent-substrate and ax
+    # images are multi-arch, gVisor assets cover aarch64.
+    ate.dev/substrate: "true"
 
 cluster:
   id: op://kubernetes/talos/CLUSTER_ID
