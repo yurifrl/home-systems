@@ -37,13 +37,6 @@ spec:
             # ignored), so this just matches the live PVC home-assistant-home-assistant-0.
             storageClass: longhorn
             size: 5Gi
-          initContainers:
-            - name: init-hacs
-              image: bash
-              command: ["bash", "-c", "cd /config && wget -O - https://get.hacs.xyz | bash -"]
-              volumeMounts:
-                - mountPath: /config
-                  name: home-assistant
           serviceMonitor:
             # No Prometheus operator / monitoring.coreos.com CRD on this cluster.
             # Scraping is done via a VMServiceScrape instead — see
