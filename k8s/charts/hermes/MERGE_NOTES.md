@@ -15,7 +15,7 @@ home-systems. Replaces the `support`-chart-based `k8s/applications/hermes.yaml`.
 - **RBAC:** ClusterRole — `get/list/watch` on everything (read-only) **+ `delete`
   on pods**. `automountServiceAccountToken: true` (required to use it).
 - **Integration:** GHCR image, Longhorn `longhorn-ha`, istio VirtualService
-  `hermes.syscd.tech` via tailscale gateway, API server :8642, camofox sidecar,
+  `hermes.syscd.space` via tailscale gateway, API server :8642, camofox sidecar,
   `OPENAI_BASE_URL`→litellm, `HOME=/opt/data/home`.
 - **Image (Phase 6):** `k8s/images/hermes/Dockerfile` now adds a uid-1000 user,
   `USER 1000`, and `kubectl` (multi-arch). Renovate-pinned `KUBECTL_VERSION`.

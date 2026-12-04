@@ -18,7 +18,7 @@ tests:
           path: spec.hosts
           value:
             - test-service.syscd.live
-            - test-service.syscd.tech
+            - test-service.syscd.space
             - test-service.syscd.xyz
             - test-service.syscd.dev
 
@@ -32,13 +32,13 @@ tests:
             port: 80
           domains:
             live: true
-            tech: false
+            space: false
             xyz: true
             dev: false
       global:
         domains:
           live: false
-          tech: true
+          space: true
           xyz: false
           dev: true
     asserts:

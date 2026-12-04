@@ -11,11 +11,11 @@ dnsEndpointReaders:
 # Which external-dns instance manages each record is decided by that instance's
 # domainFilters (see k8s/applications/external-dns.yaml):
 #   - cloudflare instance (proxied) -> syscd.live, syscd.xyz, monaddaydream.com
-#   - tailscale instance (not proxied) -> syscd.tech
+#   - tailscale instance (not proxied) -> syscd.space
 # The per-record `proxied` below is also set explicitly via annotation.
 records:
-  - name: up-syscd-tech
-    dnsName: up.syscd.tech
+  - name: up-syscd-space
+    dnsName: up.syscd.space
     target: digitalocean-nixos-01.tailcecc0.ts.net
     proxied: false
     ttl: 300

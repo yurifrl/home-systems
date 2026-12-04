@@ -62,9 +62,9 @@ spec:
                     - name: REQUIRE_API_KEY
                       value: "true"
                     - name: NEXT_PUBLIC_BASE_URL
-                      value: https://omniroute.syscd.tech
+                      value: https://omniroute.syscd.space
                     - name: LIVE_WS_ALLOWED_ORIGINS
-                      value: https://omniroute.syscd.tech
+                      value: https://omniroute.syscd.space
                     - name: DISABLE_SQLITE_AUTO_BACKUP
                       value: "true"
                     - name: OMNIROUTE_MEMORY_MB
@@ -140,7 +140,7 @@ spec:
           virtualServices:
             - name: omniroute
               hosts:
-                - omniroute.syscd.tech
+                - omniroute.syscd.space
                 - omniroute.syscd.live
                 - omniroute.syscd.dev
               service:

@@ -236,7 +236,7 @@ spec:
             - name: food-tracker-web
               hosts:
                 - food.syscd.live
-                - food.syscd.tech
+                - food.syscd.space
               service:
                 name: food-tracker-web
                 namespace: food-tracker
@@ -251,11 +251,11 @@ spec:
                 namespace: food-tracker
                 port: 3200
             # food-admin.syscd.live: Cloudflare Access Admin policy
-            # (home-systems-values); food-admin.syscd.tech is tailnet-only.
+            # (home-systems-values); food-admin.syscd.space is tailnet-only.
             - name: food-tracker-admin
               hosts:
                 - food-admin.syscd.live
-                - food-admin.syscd.tech
+                - food-admin.syscd.space
               service:
                 name: food-tracker-admin
                 namespace: food-tracker

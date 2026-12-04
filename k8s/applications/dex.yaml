@@ -28,7 +28,7 @@ spec:
     #     own authz). THE issuer: globally reachable, so mecatui logins work
     #     from anywhere, and in-cluster pods fetch discovery/JWKS through the
     #     CF hairpin (public anycast IPs -> system-trusted edge cert).
-    #   - dex.syscd.tech -> tailnet alias published by the syscd-tailscale
+    #   - dex.syscd.space -> tailnet alias published by the syscd-tailscale
     #     external-dns instance (CNAME -> syscd-gateway tailnet name); fast
     #     direct path for on-tailnet browsers.
     # The issuer string MUST stay https://dex.syscd.live (byte-exact compare
@@ -70,7 +70,7 @@ spec:
               # ExternalSecret -> env var expansion (dex expands $VARS in its
               # config). Password lives in the `mecatl` 1Password item
               # (kubernetes vault) for interactive logins.
-              - email: yuri@syscd.tech
+              - email: cert@yurifrl.dev
                 hash: ${DEX_ADMIN_PASSWORD_BCRYPT}
                 username: yuri
                 userID: cde94197-eeae-480d-8ecc-a9580ea8cfa9
@@ -119,10 +119,10 @@ spec:
                 # flows. This is THE issuer hostname.
                 live: true
                 xyz: false
-                # tech: tailnet-only alias (syscd-tailscale external-dns
+                # space: tailnet-only alias (syscd-tailscale external-dns
                 # publishes the VS host as a CNAME to the gateway tailnet
                 # name). Keep: fast direct path for on-tailnet browsers.
-                tech: true
+                space: true
                 # dev: retired -- was an unproxied A to the LB (LAN only), the
                 # exact gap that forced the move to .live.
                 dev: false

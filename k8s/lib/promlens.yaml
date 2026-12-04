@@ -26,10 +26,10 @@ spec:
         valuesObject:
           config:
             web:
-              defaultPrometheusUrl: https://prometheus.syscd.tech
+              defaultPrometheusUrl: https://prometheus.syscd.space
             grafana:
               enabled: true
-              url: https://grafana.syscd.tech
+              url: https://grafana.syscd.space
               existingSecret: promlens-secret
           resources:
             limits:

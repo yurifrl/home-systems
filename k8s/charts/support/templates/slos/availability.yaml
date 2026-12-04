@@ -15,7 +15,7 @@ spec:
   indicator:
     bool_gauge:
       metric: |
-        probe_success{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|tech|live|dev)"}
+        probe_success{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|space|live|dev)"}
       grouping: []
 {{- end }}
 {{- end }} 

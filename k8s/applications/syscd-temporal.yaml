@@ -158,11 +158,11 @@ spec:
         valuesObject:
           global:
             domains:
-              # Tailnet only (temporal.syscd.tech via the tailscale gateway):
+              # Tailnet only (temporal.syscd.space via the tailscale gateway):
               # the Temporal UI has no auth of its own, so it must not be on
               # the public cloudflare-proxied domains.
               live: false
-              tech: true
+              space: true
               xyz: false
               dev: false
           externalSecrets:

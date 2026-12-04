@@ -158,7 +158,7 @@ spec:
                 # match the hostname clients actually use, byte-exact).
                 live: true
                 xyz: false
-                tech: false  # no client-usable alias: RFC 9728 resource is a
+                space: false  # no client-usable alias: RFC 9728 resource is a
                              # single exact value, so only .live can match
                 dev: false   # retired LAN-only host (unproxied A to the LB)
               http:

@@ -21,8 +21,8 @@ pyrra.dev/chart: support
 {{- if or (and (not (hasKey $domains "live")) $.Values.global.domains.live) (get $domains "live") }}
 - {{ $hostPrefix }}.syscd.live
 {{- end }}
-{{- if or (and (not (hasKey $domains "tech")) $.Values.global.domains.tech) (get $domains "tech") }}
-- {{ $hostPrefix }}.syscd.tech
+{{- if or (and (not (hasKey $domains "space")) $.Values.global.domains.space) (get $domains "space") }}
+- {{ $hostPrefix }}.syscd.space
 {{- end }}
 {{- if or (and (not (hasKey $domains "xyz")) $.Values.global.domains.xyz) (get $domains "xyz") }}
 - {{ $hostPrefix }}.syscd.xyz

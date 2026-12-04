@@ -45,11 +45,11 @@ spec:
         valuesObject:
           global:
             domains:
-              # Tailnet only (ax.syscd.tech via the tailscale gateway): the
+              # Tailnet only (ax.syscd.space via the tailscale gateway): the
               # ax-server HTTP API has no authentication, so it must not be
               # reachable on the public cloudflare-proxied domains.
               live: false
-              tech: true
+              space: true
               xyz: false
               dev: false
           virtualServices:

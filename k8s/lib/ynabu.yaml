@@ -29,5 +29,5 @@ spec:
           - istio-system/tailscale
         hosts:
           - ynabu.syscd.live
-          - ynabu.syscd.tech
+          - ynabu.syscd.space
           

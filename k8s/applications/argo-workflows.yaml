@@ -33,7 +33,7 @@ spec:
             - name: argo-workflows
               domains:
                 live: true
-                tech: true
+                space: true
               service:
                 name: argo-workflows-server
                 namespace: argo-workflows

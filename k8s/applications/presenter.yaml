@@ -63,7 +63,7 @@ spec:
             - name: presenter
               hosts:
                 - presenter.syscd.live
-                - presenter.syscd.tech
+                - presenter.syscd.space
               service:
                 name: presenter
                 namespace: presenter

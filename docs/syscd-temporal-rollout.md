@@ -9,11 +9,11 @@ deploys to PROD via ArgoCD auto-sync. Do the manual steps below BEFORE merge.
 - `syscd-temporal.yaml` (new Application, ns `syscd-app`): temporalio/helm-charts
   `temporal` 1.8.0 (server 1.32.2), 1 replica each frontend/history/matching/worker,
   postgres12 SQL persistence + visibility, namespace `syscd`, TenantId (Keyword)
-  search attribute (PostSync Job), UI at `temporal.syscd.tech` (tailnet only),
+  search attribute (PostSync Job), UI at `temporal.syscd.space` (tailnet only),
   ExternalSecrets for the DB password.
 - `syscd-app.yaml`: Deployments `syscd-worker` (`bun server/worker.ts`) and
   `syscd-admin`; TEMPORAL_* / JOBS_INSTANCE_ID / TEMPORAL_UI_URL / ADMIN_ORIGIN env on
-  `syscd-api`; Service + VirtualService for `admin.syscd.live` / `admin.syscd.tech`.
+  `syscd-api`; Service + VirtualService for `admin.syscd.live` / `admin.syscd.space`.
 - `support` chart: Deployments now accept optional `command` / `args`.
 - values submodule (branch `syscd-temporal-admin`, NOT pushed): Cloudflare Access app
   for `admin.syscd.live` using the Admin policy. The gitlink in this branch points at
@@ -46,7 +46,7 @@ deploys to PROD via ArgoCD auto-sync. Do the manual steps below BEFORE merge.
 5. Verify: `kubectl -n syscd-app exec deploy/syscd-temporal-admintools -- temporal
    operator namespace describe syscd` and `... operator search-attribute list
    --namespace syscd` shows TenantId; UI reachable on the tailnet at
-   https://temporal.syscd.tech.
+   https://temporal.syscd.space.
 
 ## Risks
 - CNPG backups are DISABLED (`postgres.yaml` `backups.enabled: false`, TODO

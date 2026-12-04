@@ -2,7 +2,7 @@
 global:
   domains:
     live: true
-    tech: true
+    space: true
     xyz: true
     dev: true
 
@@ -25,7 +25,7 @@ virtualServices:
       port: 80
     domains:
       live: true
-      tech: true
+      space: true
       xyz: false
       dev: true
 

@@ -36,16 +36,16 @@ spec:
               containerPort: 8000
               env:
                 - name: ALLOWED_HOSTS
-                  value: "ytt.syscd.live,ytt.syscd.tech,ytt.syscd.dev"
+                  value: "ytt.syscd.live,ytt.syscd.space,ytt.syscd.dev"
                 - name: DJANGO_ALLOWED_HOSTS
-                  value: "ytt.syscd.live,ytt.syscd.tech,ytt.syscd.dev"
+                  value: "ytt.syscd.live,ytt.syscd.space,ytt.syscd.dev"
                 - name: DJANGO_CSRF_TRUSTED_ORIGINS
-                  value: "https://ytt.syscd.live,https://ytt.syscd.tech,https://ytt.syscd.dev"
+                  value: "https://ytt.syscd.live,https://ytt.syscd.space,https://ytt.syscd.dev"
           virtualServices:
             - name: youtube-to-text
               hosts:
                 - ytt.syscd.live
-                - ytt.syscd.tech
+                - ytt.syscd.space
                 - ytt.syscd.dev
               service:
                 name: youtube-to-text

@@ -39,7 +39,7 @@ kind: Gateway
 metadata:
   name: tailscale
   namespace: istio-system
-  # DNS for *.syscd.tech is published by external-dns (service source) from the
+  # DNS for *.syscd.space is published by external-dns (service source) from the
   # istio-system/istio-gateway Service annotations (public A -> LB IP), not here.
 spec:
   selector:
@@ -50,7 +50,7 @@ spec:
         name: http
         protocol: HTTP
       hosts:
-        - "*.syscd.tech"
+        - "*.syscd.space"
       tls:
         httpsRedirect: true
     - port:
@@ -58,21 +58,21 @@ spec:
         name: https
         protocol: HTTPS
       hosts:
-        - "*.syscd.tech"
+        - "*.syscd.space"
       tls:
         mode: SIMPLE
         credentialName: syscd-tls
     # Plaintext h2c listener for the ax CLI: it dials insecure gRPC and strips
     # https:// (github.com/google/ax cmd/ax/main.go getAXClient), so TLS
-    # termination breaks its HTTP/2 preface. Scoped to exactly ax.syscd.tech —
-    # the ax-server API is unauthenticated and must not sit on *.syscd.tech.
-    # Use: export AX_SERVER=http://ax.syscd.tech:18080
+    # termination breaks its HTTP/2 preface. Scoped to exactly ax.syscd.space —
+    # the ax-server API is unauthenticated and must not sit on *.syscd.space.
+    # Use: export AX_SERVER=http://ax.syscd.space:18080
     - port:
         number: 18080
         name: http2-plain
         protocol: HTTP2
       hosts:
-        - "ax.syscd.tech"
+        - "ax.syscd.space"
 ---
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway

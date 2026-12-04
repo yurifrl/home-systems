@@ -222,7 +222,7 @@ spec:
                 - name: JOBS_INSTANCE_ID
                   value: prod
                 - name: TEMPORAL_UI_URL
-                  value: https://temporal.syscd.tech
+                  value: https://temporal.syscd.space
               volumes:
                 - name: channels
                   configMap:
@@ -264,7 +264,7 @@ spec:
                 - name: JOBS_INSTANCE_ID
                   value: prod
                 - name: TEMPORAL_UI_URL
-                  value: https://temporal.syscd.tech
+                  value: https://temporal.syscd.space
             # Admin SPA (Vite static build, busybox httpd on :8080), behind
             # Cloudflare Access (Admin policy, see home-systems-values
             # cloudflare-access) on admin.syscd.live. Image tag:
@@ -302,7 +302,7 @@ spec:
             - name: syscd-app
               hosts:
                 - app.syscd.live
-                - app.syscd.tech
+                - app.syscd.space
                 - app.syscd.xyz
                 - app.syscd.dev
               service:
@@ -317,11 +317,11 @@ spec:
                 namespace: syscd-app
                 port: 3000
             # Admin SPA. admin.syscd.live is protected by Cloudflare Access
-            # (Admin policy); admin.syscd.tech is tailnet-only.
+            # (Admin policy); admin.syscd.space is tailnet-only.
             - name: syscd-admin
               hosts:
                 - admin.syscd.live
-                - admin.syscd.tech
+                - admin.syscd.space
               service:
                 name: syscd-admin
                 namespace: syscd-app

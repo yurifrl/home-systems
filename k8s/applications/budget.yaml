@@ -23,7 +23,7 @@
 #
 # Hosts: budget.syscd.live (web), budget-api.syscd.live (API, OAuth issuer,
 # /mcp), budget-admin.syscd.live (admin, Cloudflare Access Admin policy in
-# home-systems-values cloudflare-access), budget-temporal.syscd.tech (Temporal
+# home-systems-values cloudflare-access), budget-temporal.syscd.space (Temporal
 # UI, tailnet only).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -191,7 +191,7 @@ spec:
                 - name: JOBS_INSTANCE_ID
                   value: budget-prod
                 - name: TEMPORAL_UI_URL
-                  value: https://budget-temporal.syscd.tech
+                  value: https://budget-temporal.syscd.space
                 - name: BUDGET_REPEAT_TICK
                   value: "0"
             # Temporal worker + outbox relay (same image as the API, different
@@ -232,7 +232,7 @@ spec:
                 - name: JOBS_INSTANCE_ID
                   value: budget-prod
                 - name: TEMPORAL_UI_URL
-                  value: https://budget-temporal.syscd.tech
+                  value: https://budget-temporal.syscd.space
                 - name: BUDGET_REPEAT_TICK
                   value: "0"
             # Admin SPA (Vite static build, busybox httpd on :8080), behind
@@ -269,7 +269,7 @@ spec:
             - name: budget-web
               hosts:
                 - budget.syscd.live
-                - budget.syscd.tech
+                - budget.syscd.space
               service:
                 name: budget-web
                 namespace: budget
@@ -284,11 +284,11 @@ spec:
                 namespace: budget
                 port: 3100
             # budget-admin.syscd.live is protected by Cloudflare Access (Admin
-            # policy); budget-admin.syscd.tech is tailnet-only.
+            # policy); budget-admin.syscd.space is tailnet-only.
             - name: budget-admin
               hosts:
                 - budget-admin.syscd.live
-                - budget-admin.syscd.tech
+                - budget-admin.syscd.space
               service:
                 name: budget-admin
                 namespace: budget
@@ -297,7 +297,7 @@ spec:
             # auth of its own, so it must not be on cloudflare-proxied domains.
             - name: budget-temporal-ui
               hosts:
-                - budget-temporal.syscd.tech
+                - budget-temporal.syscd.space
               service:
                 name: budget-temporal-web
                 namespace: budget

@@ -56,9 +56,9 @@ virtualServices: []
   #     name: grafana-service          # Internal k8s service name
   #     namespace: monitoring          # Service namespace
   #     port: 80                       # Service port
-  #   domains:                         # Control which domains to create (defaults: xyz=true, tech=false, live=false)
+  #   domains:                         # Control which domains to create (defaults: xyz=true, space=false, live=false)
   #     live: false                    # Create public .syscd.live domain
-  #     tech: false                    # Create private .syscd.tech domain (includes .xyz alias)
+  #     space: false                   # Create private .syscd.space domain (includes .xyz alias)
   #     xyz: true                      # Create private .syscd.xyz domain
 
 # Deployments configuration
@@ -138,7 +138,7 @@ statefulSets: []
 global:
   domains:
     live: true
-    tech: true
+    space: true
     xyz: true
     dev: true
 

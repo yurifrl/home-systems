@@ -38,13 +38,13 @@ spec:
           service:
             annotations:
               tailscale.com/expose: "true"
-              # Stable tailnet device name so *.syscd.tech doesn't break when the
+              # Stable tailnet device name so *.syscd.space doesn't break when the
               # gateway restarts. Without it the operator auto-numbers the device
               # (istio-system-istio-gateway-N) and the suffix bumps on re-register,
               # leaving the external-dns target (in support-cluster gateways.yaml)
               # pointing at a dead device. FQDN: syscd-gateway.tailcecc0.ts.net
               tailscale.com/hostname: "syscd-gateway"
-              # Public A record for the tailnet-fronted domain: *.syscd.tech ->
+              # Public A record for the tailnet-fronted domain: *.syscd.space ->
               # the gateway LB IP (follows loadBalancerIP automatically via the
               # external-dns `service` source in the tailscale release).
               # Replaces the CNAME->syscd-gateway.ts.net that used to be declared
@@ -52,7 +52,7 @@ spec:
               # the CNAME broke public resolvers (ts.net names don't exist in
               # public DNS) and made records flap. Additive status is preserved
               # (tailscale operator appends; MetalLB owns the VIP).
-              external-dns.alpha.kubernetes.io/hostname: "*.syscd.tech"
+              external-dns.alpha.kubernetes.io/hostname: "*.syscd.space"
             externalTrafficPolicy: Local
             type: LoadBalancer
             loadBalancerIP: "192.168.68.201"

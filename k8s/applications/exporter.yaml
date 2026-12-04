@@ -1,7 +1,7 @@
 # exporter: job search + submission manager (github.com/yurifrl/jobs-exporter,
 # private). One Application: the app chart (deploy/chart in that repo: api,
 # worker, firecrawl, playwright, migrate Job, ExternalSecret `exporter`,
-# VirtualService exporter.syscd.tech), its OWN Temporal server (second source,
+# VirtualService exporter.syscd.space), its OWN Temporal server (second source,
 # modelled on budget.yaml) and the support chart for the credentials around it.
 # The app uses Temporal's `default` namespace and no custom search attributes,
 # so there is no PostSync search-attributes job.
@@ -88,7 +88,7 @@ spec:
             # auth of its own, so it must not be on cloudflare-proxied domains.
             - name: exporter-temporal-ui
               hosts:
-                - exporter-temporal.syscd.tech
+                - exporter-temporal.syscd.space
               service:
                 name: exporter-temporal-web
                 namespace: exporter

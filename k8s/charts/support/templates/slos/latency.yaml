@@ -19,8 +19,8 @@ spec:
   indicator:
     latency:
       success:
-        metric: probe_http_duration_seconds_bucket{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|tech|live|dev)",le="0.5"}
+        metric: probe_http_duration_seconds_bucket{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|space|live|dev)",le="0.5"}
       total:
-        metric: probe_http_duration_seconds_count{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|tech|live|dev)"}
+        metric: probe_http_duration_seconds_count{instance=~"https://{{ $hostPrefix }}.syscd.(xyz|space|live|dev)"}
 {{- end }}
 {{- end }}

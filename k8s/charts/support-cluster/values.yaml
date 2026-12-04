@@ -127,5 +127,5 @@ tailscale:
         - 10.69.0.0/16
         # Home LAN: lets tailnet devices (phone, offsite Mac) reach
         # istio-gateway's MetalLB VIP 192.168.68.201 directly, so the public
-        # A records for *.syscd.tech resolve and connect from anywhere.
+        # A records for *.syscd.space resolve and connect from anywhere.
         - 192.168.68.0/24

@@ -44,7 +44,7 @@ spec:
             - name: board-games
               hosts:
                 - bg.syscd.live
-                - bg.syscd.tech
+                - bg.syscd.space
                 - bg.monaddaydream.com
                 - jogosdetabuleirodoyuri.com.br
               service:
@@ -57,7 +57,7 @@ spec:
             - name: bg-admin
               hosts:
                 - bg-admin.syscd.live
-                - bg-admin.syscd.tech
+                - bg-admin.syscd.space
                 - bg-admin.syscd.dev
               service:
                 name: bg-admin
