@@ -150,7 +150,7 @@ nodes:
     # etcd auto-joins dell01 over the tailnet). No ISO/maintenance boot needed.
     # Static IP .91 on the 192.168.68.0/24 cluster LAN (same net as dell01 CP
     # and macarm01 .90), above the DHCP pool so it can't be leased away.
-    mac: "00:0c:29:ac:01:01"
+    mac: "3a:2b:ab:8e:bb:b7"
     ip: 192.168.68.91
     tailscale_ip: 100.65.212.5
     type: vm # UTM guest
