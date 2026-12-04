@@ -130,6 +130,14 @@ spec:
                       name: Mr Sunday Movies
                     - channelId: UCODHrzPMGbNv67e84WDZhQQ
                       name: fern
+                    - channelId: UCL14t3D_hreM5WnorC3VJ5g
+                      name: What On Earth Is This?
+                    - channelId: UCkVfrGwV-iG9bSsgCbrNPxQ
+                      name: Better Stack
+                    - channelId: UCgoVlLWCP34BbwaN_LRyNXQ
+                      name: otlavspa
+                    - channelId: UC0x-FvghZKnLXUHW05xjiWw
+                      name: Anunnaki Dreams
           externalSecrets:
             - name: syscd-app
             # CNPG declarative role password must live in the `databases` ns
@@ -170,7 +178,8 @@ spec:
                 limits:
                   memory: 128Mi
             # Hono API (bun server/index.ts): budget/health/ourtube + auth.
-            # Poller + retention run in-process; channels seeded from the
+            # YouTube API sync, refresh and retention run in-process (key from the
+            # syscd-app 1Password item: YOUTUBE_API_KEY); channels seeded from the
             # ourtube-channels ConfigMap via OT_CHANNELS_CONFIG_PATH.
             - name: syscd-api
               image:
