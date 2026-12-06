@@ -53,7 +53,12 @@ spec:
               # public DNS) and made records flap. Additive status is preserved
               # (tailscale operator appends; MetalLB owns the VIP).
               external-dns.alpha.kubernetes.io/hostname: "*.syscd.space"
-            externalTrafficPolicy: Local
+            # Cluster, not Local: off-LAN tailnet devices reach the VIP through
+            # whichever node is the tailnet's 192.168.68.0/24 subnet router, which
+            # is rarely the node running the gateway pod. Local dropped that
+            # traffic, so *.syscd.space only worked on the LAN. Cost: the gateway
+            # sees a node IP instead of the client IP for LAN/tailnet visitors.
+            externalTrafficPolicy: Cluster
             type: LoadBalancer
             loadBalancerIP: "192.168.68.201"
             # Full override: the chart replaces this list wholesale. 18080 is
