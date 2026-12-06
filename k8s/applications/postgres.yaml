@@ -172,6 +172,14 @@ spec:
               - name: syscd_temporal
                 ensure: present
                 login: true
+                # Shared-cluster pool budget: Temporal holds at most 4
+                # default-store + 2 visibility backends per service, x the four
+                # services = 24 per install (k8s/applications/syscd-temporal.yaml);
+                # 30 leaves slack for the schema job and rollout overlap. The
+                # limit turns one install's runaway pool into that install's
+                # error instead of starving every other role of the cluster's
+                # ~97 non-superuser slots.
+                connectionLimit: 30
                 passwordSecret:
                   name: syscd-temporal-db
               # Buzz relay's login role. Password lives in the `buzz` 1Password
@@ -220,6 +228,9 @@ spec:
               - name: budget_temporal
                 ensure: present
                 login: true
+                # Temporal pool budget: 24 backends + schema-job slack, same
+                # math as syscd_temporal above (k8s/applications/budget.yaml).
+                connectionLimit: 30
                 passwordSecret:
                   name: budget-temporal-db
               # exporter app (yurifrl/jobs-exporter; exporter Application) login
@@ -242,6 +253,9 @@ spec:
               - name: exporter_temporal
                 ensure: present
                 login: true
+                # Temporal pool budget: 24 backends + schema-job slack, same
+                # math as syscd_temporal above (k8s/applications/exporter.yaml).
+                connectionLimit: 30
                 passwordSecret:
                   name: exporter-temporal-db
 
@@ -306,10 +320,16 @@ spec:
             resources:
               requests:
                 cpu: 100m
+                # Request stays low so the primary keeps fitting the 6.5Gi
+                # nodes; the headroom lives in the limit.
                 memory: 256Mi
               limits:
                 cpu: 500m
-                memory: 512Mi
+                # Each backend costs memory beyond shared_buffers: at 98
+                # backends the pod sat at 475Mi of its 512Mi cap and was
+                # OOMKilled (131 restarts, Dec 2026). 1Gi holds the capped
+                # connection budget with headroom.
+                memory: 1Gi
 
             monitoring:
               # Keep the metrics exporter ON (CNPG serves /metrics on :9187),

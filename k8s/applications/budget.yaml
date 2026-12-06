@@ -335,8 +335,12 @@ spec:
                       user: budget_temporal
                       existingSecret: budget-temporal-db
                       secretKey: password
-                      maxConns: 10
-                      maxIdleConns: 10
+                      # Shared-cluster pool budget: 4 default + 2 visibility
+                      # backends per service, x frontend/history/matching/worker
+                      # = 24 per install; the budget_temporal role caps it at 30
+                      # (postgres.yaml). Idle < max so bursts hand slots back.
+                      maxConns: 4
+                      maxIdleConns: 2
                   visibility:
                     sql:
                       createDatabase: false
@@ -349,8 +353,8 @@ spec:
                       user: budget_temporal
                       existingSecret: budget-temporal-db
                       secretKey: password
-                      maxConns: 5
-                      maxIdleConns: 5
+                      maxConns: 2
+                      maxIdleConns: 1
               namespaces:
                 create: true
                 useHelmHooks: false
