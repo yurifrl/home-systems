@@ -1,0 +1,128 @@
+# ArgoCD Application for the pitch-model service.
+#
+# Copy to home-systems/k8s/applications/pitch-model.yaml and let ArgoCD pick it
+# up. The image is built by .github/workflows/pitch-model.yml in this repo and
+# pushed to ghcr.io/yurifrl/pitch-model, multi-arch (linux/amd64 and
+# linux/arm64): the service runs on the CPU, so no node class or GPU runtime is
+# involved and the same image runs on a laptop with Apple containers.
+#
+# The tag below is pinned to the service version in
+# server/pitch-model/pyproject.toml. `latest` and the commit SHA are published
+# alongside it; bump both places together to roll the cluster.
+#
+# The support chart attaches every VirtualService to all three gateways, so the
+# one host name answers on four domains and the gateway decides who reaches it:
+#   pitch-model.syscd.live / .syscd.xyz  -> istio-system/cloudflare, whose
+#       external-dns annotation points at a Cloudflare Tunnel (cfargotunnel.com),
+#       i.e. reachable from the internet;
+#   pitch-model.syscd.space              -> istio-system/tailscale; *.syscd.space
+#       resolves to the gateway's MetalLB VIP 192.168.68.201, a private address,
+#       so it works from the LAN and from the tailnet via the subnet router;
+#   pitch-model.syscd.dev                -> istio-system/dev.
+# Nothing authenticates in front of any of them, so X-Pitch-Secret is the whole
+# of the access control: give it a long random value.
+#
+# The secret: an ExternalSecret reads 1Password item `pitch-model` (vault
+# `kubernetes`, the onepassword ClusterSecretStore) and takes the field
+# `PITCH_SECRET`, landing it in a Kubernetes secret of the same name. Create
+# that item in 1Password with a single field `PITCH_SECRET` holding a long
+# random string, e.g. `openssl rand -hex 32`. The same value goes in the pitch
+# repo's own .env as PITCH_SECRET for local runs; never in this file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pitch-model
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pitch-model
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      # Ambient mesh: this label is the repo-wide convention that enrolls the
+      # namespace (see syscd-app, camofox, presenter); every app here sets it.
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            - name: pitch-model
+              data:
+                - secretKey: PITCH_SECRET
+                  key: pitch-model
+                  property: PITCH_SECRET
+          deployments:
+            - name: pitch-model
+              image:
+                repository: ghcr.io/yurifrl/pitch-model
+                # Pinned on purpose: the chart's own fallback is `latest` with
+                # Always, which makes a rollout invisible in git. Bump this with
+                # `version` in server/pitch-model/pyproject.toml.
+                tag: v0.1.0
+                pullPolicy: IfNotPresent
+              containerPort: 8000
+              env:
+                # The secret is required: without it the service refuses to start.
+                - name: PITCH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch-model
+                      key: PITCH_SECRET
+                # Spelled out rather than inferred: this service is CPU-only, and
+                # saying so keeps it off a GPU node even if one is scheduled here.
+                - name: PITCH_DEVICE
+                  value: "cpu"
+                # Fifteen minutes of audio, and a 64 MB upload, are the defaults;
+                # they are spelled out so a change is a diff and not a surprise.
+                - name: PITCH_MAX_AUDIO_SECONDS
+                  value: "900"
+                - name: PITCH_MAX_UPLOAD_MB
+                  value: "64"
+              readinessProbe:
+                # The model is loaded before the socket opens, so this only
+                # fails while the process is starting.
+                httpGet:
+                  path: /health
+                  port: http
+                initialDelaySeconds: 20
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: http
+                initialDelaySeconds: 60
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 4
+              # 180 MB of weights plus torch's CPU runtime; one song at a time
+              # takes a couple of cores for a few seconds.
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1Gi
+                limits:
+                  cpu: "2"
+                  memory: 2Gi
+          services:
+            - name: pitch-model
+              port: 8000
+          virtualServices:
+            - name: pitch-model
+              service:
+                name: pitch-model
+                namespace: pitch-model
+                port: 8000
