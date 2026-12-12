@@ -1,0 +1,190 @@
+# ArgoCD Application for the song server.
+#
+# Copy to home-systems/k8s/applications/pitch-api.yaml and let ArgoCD pick it up.
+# The image is built by .github/workflows/pitch-api.yml in this repo and pushed
+# to ghcr.io/yurifrl/pitch-api, multi-arch (linux/amd64 and linux/arm64).
+#
+# The tag is `latest`, pulled every time, because the service carries no version
+# of its own: the commit is the version. Every merge to main that touches the
+# server rebuilds the image, and a rollout follows on the next pod start. When a
+# rollout has to be deliberate instead, pin the commit SHA the workflow also
+# publishes and bump it here.
+#
+# The support chart attaches every VirtualService to all three gateways, so the
+# one host name answers on four domains:
+#   pitch-api.syscd.live / .syscd.xyz  -> istio-system/cloudflare, i.e. reachable
+#       from the internet through the Cloudflare Tunnel;
+#   pitch-api.syscd.space              -> istio-system/tailscale, a private
+#       address, reachable from the LAN and the tailnet;
+#   pitch-api.syscd.dev                -> istio-system/dev.
+# Nothing authenticates in front of any of them. Two secrets bound what an
+# anonymous request can do:
+#   - API_SECRET gates the whole service; without it every request is a 401, and
+#     the process refuses to start when it is unset;
+#   - the caller's own ElevenLabs key arrives per request and is spent only on
+#     that caller's song, so a request costs the caller, not this cluster.
+# The service still downloads YouTube audio from this cluster's address and
+# holds it on a local volume, so keep API_SECRET long and random.
+#
+# The secrets: an ExternalSecret reads 1Password item `pitch-model` (vault
+# `kubernetes`, the onepassword ClusterSecretStore) and takes PITCH_SECRET from
+# it, so the service already shares the pitch-model secret; API_SECRET is a new
+# field on the same item. Add `API_SECRET` to that item, e.g.
+# `openssl rand -hex 32`, and OpenBao/1Password Operator lands it in the
+# `pitch-api` secret. Never put either value in this file.
+#
+# Storage: the support chart renders `volumes` verbatim, so an emptyDir is what
+# `DATA_DIR` gets here — finished songs are disposable and a 24 hour lifetime is
+# the design. Swap `emptyDir` for a PVC (the chart's `persistentVolumeClaims`
+# key) only if a song has to survive a pod restart, which it does not today.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pitch-api
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pitch-api
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      # Ambient mesh: the repo-wide convention that enrolls the namespace.
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            - name: pitch-api
+              data:
+                - secretKey: API_SECRET
+                  key: pitch-model
+                  property: API_SECRET
+                - secretKey: PITCH_SECRET
+                  key: pitch-model
+                  property: PITCH_SECRET
+          deployments:
+            - name: pitch-api
+              # One replica, and Recreate: two pods would share nothing, and the
+              # queue lives in the process — a rolling replacement would drop a
+              # song that is being built.
+              replicas: 1
+              strategy:
+                type: Recreate
+              image:
+                repository: ghcr.io/yurifrl/pitch-api
+                tag: 75e97202308640b61b603d96df5197caa30d3d5e
+                pullPolicy: IfNotPresent
+              containerPort: 8080
+              # The container runs as the image's `bun` user (uid 1000); fsGroup
+              # makes the emptyDir writable by it.
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                fsGroup: 1000
+              env:
+                - name: API_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch-api
+                      key: API_SECRET
+                - name: PITCH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch-api
+                      key: PITCH_SECRET
+                # In-cluster, over HTTP: the ambient mesh encrypts the hop and
+                # the service has no public name of its own, so this does not go
+                # out through the gateway and back.
+                - name: PITCH_MODEL_URL
+                  value: http://pitch-model.pitch-model.svc.cluster.local:8000
+                - name: DATA_DIR
+                  value: /data
+                - name: PORT
+                  value: "8080"
+                # The defaults, spelled out so a change is a diff and not a
+                # surprise: ten minutes of song, a 200 MB upload, three songs
+                # waiting behind the running one, and a day on disk.
+                - name: MAX_SONG_SECONDS
+                  value: "600"
+                - name: MAX_UPLOAD_MB
+                  value: "200"
+                - name: MAX_QUEUED
+                  value: "3"
+                - name: JOB_TTL_MINUTES
+                  value: "1440"
+                # The ceilings every outbound call carries, and the sum of them
+                # plus the fetch budget is what fails a wedged job.
+                - name: FETCH_BUDGET_MINUTES
+                  value: "15"
+                - name: TIMING_BUDGET_MINUTES
+                  value: "3"
+                - name: PITCH_BUDGET_MINUTES
+                  value: "10"
+                # 240p: the phone draws a small video with the words over it, and
+                # the chart's timing comes from the audio, not from the picture.
+                # It caps the yt-dlp download and the served mp4 together.
+                - name: VIDEO_MAX_HEIGHT
+                  value: "240"
+                # The extractor clients yt-dlp tries in turn: YouTube's default
+                # client is the one most often rate-limited from a datacenter.
+                - name: YT_DLP_CLIENTS
+                  value: default,android,ios,web_safari
+              volumes:
+                - name: data
+                  # A cap, not a reservation: the pod is evicted when it is hit,
+                  # which is the loud failure instead of filling the node. Room
+                  # for the four queued uploads at MAX_UPLOAD_MB, one job's
+                  # intermediates and a day of finished songs (~40 MB each).
+                  emptyDir:
+                    sizeLimit: 5Gi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: http
+                initialDelaySeconds: 30
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 4
+              # One song at a time: ffmpeg transcodes a 240p picture while
+              # yt-dlp downloads the next source, and the pitch line is measured
+              # elsewhere. Two cores and 2 GiB leave room for all three.
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  cpu: "2"
+                  memory: 2Gi
+          services:
+            - name: pitch-api
+              port: 8080
+          virtualServices:
+            - name: pitch-api
+              service:
+                name: pitch-api
+                namespace: pitch-api
+                port: 8080
