@@ -100,7 +100,7 @@ spec:
     # ExternalSecret-backed password exists instead of deadlocking a PreSync.
     - repoURL: https://go.temporal.io/helm-charts
       chart: temporal
-      targetRevision: 1.8.0 # appVersion 1.32.2
+      targetRevision: 1.9.0 # appVersion 1.32.2
       helm:
         releaseName: exporter-temporal # -> Services exporter-temporal-{frontend,web,...}
         valuesObject:
