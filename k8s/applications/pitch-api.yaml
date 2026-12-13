@@ -84,7 +84,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: 75e97202308640b61b603d96df5197caa30d3d5e
+                tag: 86bcf05659b96a26e21ecd85a3a58ddf23e244d3
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
