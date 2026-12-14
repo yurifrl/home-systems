@@ -26,9 +26,9 @@
 # The service still downloads YouTube audio from this cluster's address and
 # holds it on a local volume, so keep API_SECRET long and random.
 #
-# The secrets: an ExternalSecret reads 1Password item `pitch-model` (vault
+# The secrets: an ExternalSecret reads 1Password item `pitch` (vault
 # `kubernetes`, the onepassword ClusterSecretStore) and takes PITCH_SECRET from
-# it, so the service already shares the pitch-model secret; API_SECRET is a new
+# it, so the service already shares the pitch secret; API_SECRET is a new
 # field on the same item. Add `API_SECRET` to that item, e.g.
 # `openssl rand -hex 32`, and OpenBao/1Password Operator lands it in the
 # `pitch-api` secret. Never put either value in this file.
@@ -69,10 +69,10 @@ spec:
             - name: pitch-api
               data:
                 - secretKey: API_SECRET
-                  key: pitch-model
+                  key: pitch
                   property: API_SECRET
                 - secretKey: PITCH_SECRET
-                  key: pitch-model
+                  key: pitch
                   property: PITCH_SECRET
           deployments:
             - name: pitch-api
@@ -84,7 +84,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: 86bcf05659b96a26e21ecd85a3a58ddf23e244d3
+                tag: a7af42f300a1077fde25c35dd34dcf1200f64952
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -108,8 +108,8 @@ spec:
                 # In-cluster, over HTTP: the ambient mesh encrypts the hop and
                 # the service has no public name of its own, so this does not go
                 # out through the gateway and back.
-                - name: PITCH_MODEL_URL
-                  value: http://pitch-model.pitch-model.svc.cluster.local:8000
+                - name: PITCH_URL
+                  value: http://pitch.pitch.svc.cluster.local:8000
                 - name: DATA_DIR
                   value: /data
                 - name: PORT
