@@ -67,7 +67,7 @@ spec:
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
                 # `version` in server/pitch/pyproject.toml.
-                tag: v0.1.1
+                tag: v0.1.2
                 pullPolicy: IfNotPresent
               containerPort: 8000
               env:
@@ -86,6 +86,10 @@ spec:
                   value: "8000"
                 - name: PITCH_DEVICE
                   value: "cpu"
+                # As many threads as the CPU limit below: left alone, torch
+                # starts one per core of the node and the limit throttles them.
+                - name: OMP_NUM_THREADS
+                  value: "4"
                 # Fifteen minutes of audio, and a 64 MB upload, are the defaults;
                 # they are spelled out so a change is a diff and not a surprise.
                 - name: PITCH_MAX_AUDIO_SECONDS
@@ -119,7 +123,7 @@ spec:
                   cpu: 500m
                   memory: 2Gi
                 limits:
-                  cpu: "2"
+                  cpu: "4"
                   memory: 4Gi
             # The song server: takes a YouTube link or a file, and answers with
             # the video and the chart. It asks no credential, so the network is
