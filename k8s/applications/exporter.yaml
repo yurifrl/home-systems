@@ -42,6 +42,30 @@ spec:
       helm:
         valueFiles:
           - values.yaml
+        # Image tags stay in the app repo's values.yaml (pinned by its CI);
+        # everything cluster-specific lives here.
+        valuesObject:
+          host: exporter.syscd.space
+          # exporter.syscd.live goes through the Cloudflare tunnel and must have a
+          # Cloudflare Access app (the app has no login of its own until MT1).
+          extraHosts:
+            - exporter.syscd.live
+          gateways:
+            - istio-system/tailscale
+            - istio-system/cloudflare
+          # Temporal frontend of the `exporter-temporal` release below.
+          temporalAddress: exporter-temporal-frontend.exporter.svc.cluster.local:7233
+          externalSecret:
+            enabled: true
+            store: onepassword
+          firecrawl:
+            # Chromium keeps its sandbox, which needs user namespaces. Requires the Talos
+            # machine config `machine.seccompProfiles` entry `firecrawl.json` (content of
+            # deploy/docker/firecrawl-local/seccomp.json in the exporter repo) on every
+            # worker node, done in nostos.
+            seccompProfile:
+              type: Localhost
+              localhostProfile: profiles/firecrawl.json
 
     # Support chart: credentials and the Temporal UI route.
     - repoURL: https://github.com/yurifrl/home-systems.git
