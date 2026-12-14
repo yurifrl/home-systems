@@ -67,7 +67,7 @@ spec:
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
                 # `version` in server/pitch/pyproject.toml.
-                tag: v0.1.0
+                tag: v0.1.1
                 pullPolicy: IfNotPresent
               containerPort: 8000
               env:
@@ -113,12 +113,14 @@ spec:
               # 180 MB of weights plus torch's CPU runtime; one song at a time
               # takes a couple of cores for a few seconds.
               resources:
+                # The model reads a song in 30 s windows, so memory does not
+                # grow with its length: about 2.8 GB at the peak, measured.
                 requests:
                   cpu: 500m
-                  memory: 1Gi
+                  memory: 2Gi
                 limits:
                   cpu: "2"
-                  memory: 2Gi
+                  memory: 4Gi
             # The song server: takes a YouTube link or a file, and answers with
             # the video and the chart. It asks no credential, so the network is
             # the whole of the access control: never route it on a public
