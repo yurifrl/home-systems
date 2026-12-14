@@ -129,3 +129,44 @@ environment:
   # --reset clears any previously-persisted prefs.
   - TS_ROUTES=192.168.68.0/24
   - TS_EXTRA_ARGS=--reset
+---
+# Cilium-marked packets must consult Tailscale's route table (52) like
+# unmarked ones. Cilium keeps a "magic" in fwmark bits 0x0f00 and, for most
+# magics, the pod's security identity in the upper 16 bits (VXLAN outer
+# packets: bpf_overlay.c cil_to_overlay, not configurable). Tailscale claims
+# 0xff0000 of the same mark: its rules 5210-5250 send fwmark 0x80000/0xff0000
+# (tailscaled's own bypass mark) to main/default, skipping table 52. So any
+# pod whose identity has low byte 0x08 lost all traffic to tailnet
+# destinations - its VXLAN left by the LAN default route (budget-worker,
+# identity 15368, 2026-12; cilium/cilium#36104). Neither side can move its
+# bits, and Tailscale leaves priority gaps below 5210 for exactly this.
+# Tailscale's own packets never carry a Cilium magic, so one rule per magic
+# bit, ahead of 5210, covers every Cilium mark and nothing else. Same on
+# every node.
+apiVersion: v1alpha1
+kind: RoutingRuleConfig
+name: "5200"
+table: "52"
+fwMark: 0x100
+fwMask: 0x100
+---
+apiVersion: v1alpha1
+kind: RoutingRuleConfig
+name: "5201"
+table: "52"
+fwMark: 0x200
+fwMask: 0x200
+---
+apiVersion: v1alpha1
+kind: RoutingRuleConfig
+name: "5202"
+table: "52"
+fwMark: 0x400
+fwMask: 0x400
+---
+apiVersion: v1alpha1
+kind: RoutingRuleConfig
+name: "5203"
+table: "52"
+fwMark: 0x800
+fwMask: 0x800
