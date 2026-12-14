@@ -246,7 +246,7 @@ spec:
               replicas: 1
               image:
                 repository: ghcr.io/yurifrl/pitch-web
-                tag: 357e1998560de51568cf6f3ff14f03d44b7b0635
+                tag: eaa3888df9ce9b41772089ca0cc164e3bd627706
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # nginx-unprivileged runs as uid 101.
