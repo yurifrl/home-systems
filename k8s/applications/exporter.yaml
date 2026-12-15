@@ -58,6 +58,30 @@ spec:
           externalSecret:
             enabled: true
             store: onepassword
+          # Sandbox chats on ax (docs/designs/substrate-agents.md, "In the
+          # cluster"). AGENTS_ENABLED also turns on the worker's local agents
+          # (agents.run). Enabling the substrate host switches the API to
+          # AGENTS_RUNTIME=substrate. Enable only after the app repo's CI has
+          # pinned imageTags.substrate (the chart refuses to render before).
+          api:
+            env:
+              AGENTS_ENABLED: "1"
+          substrate:
+            enabled: true
+            # Sandboxes held at once, by the API's admission and the host.
+            maxSandboxes: 3
+            env:
+              # In-cluster ax-server (plaintext gRPC; its NetworkPolicy admits
+              # any pod that is not a substrate worker). The chart grants the
+              # host the RBAC `ax ssh` needs in ax-system and ate-system.
+              AX_SERVER: http://ax-server.ax-system.svc.cluster.local:8080
+              # The model of a chat whose agent file says `default` (the same
+              # as the app's .env.op); sandboxes reach Anthropic through the
+              # ax Gateway `claude-code`, whose key is ax-system/anthropic-creds.
+              CHAT_MODEL: claude-sonnet-5-5
+              # Not the Mac's `exporter-chat-`: a development host on the same
+              # ax would otherwise take over this database's sandboxes.
+              SUBSTRATE_TASK_PREFIX: exporter-prd-chat-
           firecrawl:
             # Chromium keeps its sandbox, which needs user namespaces. Requires the Talos
             # machine config `machine.seccompProfiles` entry `firecrawl.json` (content of
