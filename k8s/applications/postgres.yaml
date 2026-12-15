@@ -193,15 +193,6 @@ spec:
                 connectionLimit: 30
                 passwordSecret:
                   name: syscd-temporal-db
-              # Buzz relay's login role. Password lives in the `buzz` 1Password
-              # item (field DB_PASSWORD); mirrored into the databases ns as the
-              # `buzz-db` basic-auth secret by an ExternalSecret in
-              # k8s/applications/buzz.yaml.
-              - name: buzz
-                ensure: present
-                login: true
-                passwordSecret:
-                  name: buzz-db
               # budget app (yurifrl/budget; budget Application) login role. It
               # uses the EXISTING `budget` database (owned by `syscd`) while
               # both apps run on it: membership in `syscd` (inherit, the
@@ -369,10 +360,6 @@ spec:
             - name: budget
               ensure: present
               owner: syscd
-              databaseReclaimPolicy: retain
-            - name: buzz
-              ensure: present
-              owner: buzz
               databaseReclaimPolicy: retain
             # syscd Temporal persistence + SQL visibility (both owned by the
             # syscd_temporal role; schema is managed by the chart's schema jobs).
