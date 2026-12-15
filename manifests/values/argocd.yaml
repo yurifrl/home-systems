@@ -163,8 +163,12 @@ configs:
     ## Ref: https://argo-cd.readthedocs.io/en/latest/operator-manual/rbac/#exec-resource
     exec.enabled: true
 
-    # -- Timeout to discover if a new manifests version got published to the repository
-    timeout.reconciliation: 10s
+    # -- Timeout to discover if a new manifests version got published to the repository.
+    # ArgoCD's default. At 10s the 70 Applications were the largest load on the
+    # apiserver (80% of watch bytes, 7.5 of 25 writes/s) and starved the
+    # macintel01 control plane (2026-12-15). After a push, refresh the app by
+    # hand instead of waiting.
+    timeout.reconciliation: 180s
 
     # -- Timeout to refresh application data as well as target manifests cache
     timeout.hard.reconciliation: 0s

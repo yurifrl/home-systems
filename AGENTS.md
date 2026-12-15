@@ -354,7 +354,7 @@ Use `kubectl config use-context <name>` to switch.
 
 # Argo
 
-To declare a aplication change is done, changes in charts or in applications need to be sync, otherwise they are not done, when you push a change wait 10sec to a minute max, then you can try to force a sync and before you wait look for sync errors like: 
+To declare a aplication change is done, changes in charts or in applications need to be sync, otherwise they are not done, when you push a change, refresh the application (ArgoCD only re-checks by itself every 180s), wait 10sec to a minute max, then you can try to force a sync and before you wait look for sync errors like: 
 
 `kubectl get application <application> -n argocd -o jsonpath="{.status.operationState.message}{\"\n\"}{.status.conditions}{\"\n\"}"`
 
