@@ -46,6 +46,16 @@ spec:
         # everything cluster-specific lives here.
         valuesObject:
           host: exporter.syscd.space
+          # rpi01 is offsite and its pods cannot resolve cluster DNS; the worker
+          # landed there on 2026-12-15 and could not reach Postgres or Temporal.
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values: [rpi01]
           # exporter.syscd.live goes through the Cloudflare tunnel and must have a
           # Cloudflare Access app (the app has no login of its own until MT1).
           extraHosts:
