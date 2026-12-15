@@ -20,8 +20,9 @@
 # The secrets: an ExternalSecret reads 1Password item `pitch` (vault
 # `kubernetes`, the onepassword ClusterSecretStore) into the `pitch` secret:
 # PITCH_SECRET, which the song server sends to the note service, and
-# ELEVENLABS_API_KEY, which pays for every song's lyric timing. Never put
-# either value in this file.
+# ELEVENLABS_API_KEY, which pays for every song's lyric timing, and
+# OPENROUTER_API_KEY, which pays for it when a song asks for the listening
+# model instead. Never put a value in this file.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -60,6 +61,9 @@ spec:
                 - secretKey: ELEVENLABS_API_KEY
                   key: pitch
                   property: ELEVENLABS_API_KEY
+                - secretKey: OPENROUTER_API_KEY
+                  key: pitch
+                  property: OPENROUTER_API_KEY
           deployments:
             - name: pitch
               image:
@@ -138,7 +142,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: d179174ce4a7880b134e778ca28b07ea6895b922
+                tag: 8b6f55b377270101fca62cacdf0d190d9ccca39e
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -156,6 +160,14 @@ spec:
                     secretKeyRef:
                       name: pitch
                       key: ELEVENLABS_API_KEY
+                # Optional to the service, set here: with it a song may ask for
+                # its lyrics to be timed by a listening model through OpenRouter
+                # (the import screen's "OpenAI" choice). Sent to OpenRouter only.
+                - name: OPENROUTER_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch
+                      key: OPENROUTER_API_KEY
                 - name: PITCH_SECRET
                   valueFrom:
                     secretKeyRef:
@@ -190,7 +202,7 @@ spec:
                 - name: FETCH_BUDGET_MINUTES
                   value: "15"
                 - name: TIMING_BUDGET_MINUTES
-                  value: "3"
+                  value: "6"
                 - name: PITCH_BUDGET_MINUTES
                   value: "10"
                 # 240p: the phone draws a small video with the words over it, and
@@ -246,7 +258,7 @@ spec:
               replicas: 1
               image:
                 repository: ghcr.io/yurifrl/pitch-web
-                tag: ed3d4443dc3f8b72535b87877a5527e504f85558
+                tag: 8b6f55b377270101fca62cacdf0d190d9ccca39e
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # nginx-unprivileged runs as uid 101.
