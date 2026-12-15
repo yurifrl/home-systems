@@ -194,7 +194,16 @@ environment:
   - TS_DEBUG_OMIT_LOCAL_ADDRS=true
   # On-LAN node: advertise the cluster LAN /24 and NEVER --accept-routes (it
   # hijacks the pod CIDR and breaks node-local DNS).
-  - TS_ROUTES=192.168.68.0/24
+  # The extra /32 is this node's own LAN address. kubelet registers on it (see
+  # nodeIP above), so it is this node's Cilium tunnel endpoint. Without the
+  # /32, rpi01 reaches it through whichever node is the tailnet's primary
+  # router for the /24 (tp1 in 2026-12): that node forwards the VXLAN onto the
+  # LAN un-NATed (Cilium NOTRACKs udp/8472, so Tailscale's masquerade never
+  # applies), it arrives here on enp0s1 with a 100.x source, and Tailscale's
+  # ts-input anti-spoof rule drops it. Pods here and on rpi01 could not reach
+  # each other (2026-12-15). The more specific route brings that traffic in
+  # on tailscale0 directly.
+  - TS_ROUTES=192.168.68.0/24,192.168.68.91/32
   - TS_EXTRA_ARGS=--reset
 ---
 # Cilium-marked packets must consult Tailscale's route table (52) like
