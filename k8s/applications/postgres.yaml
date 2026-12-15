@@ -85,6 +85,17 @@ spec:
               enablePodAntiAffinity: true
               podAntiAffinityType: preferred
               topologyKey: kubernetes.io/hostname
+              # Keep instances off rpi01 (offsite, reached over Tailscale):
+              # a base backup streams at ~35 MB/min there and two replica
+              # rebuilds died on it (2026-12-15). Owner decision; this is the
+              # one placement rule on this cluster.
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: kubernetes.io/hostname
+                          operator: NotIn
+                          values: [rpi01]
 
             # PostgreSQL container image: the Supabase-extensions build
             # (home-systems-jfr.6) so this single cluster can also back Supabase.
