@@ -97,6 +97,13 @@ spec:
               echo "removing stale git lock: $LOCK"
               rm -f "$LOCK"
             fi
+            # A fetch killed mid-transfer leaves its partial pack behind as
+            # objects/pack/tmp_pack_*, and nothing ever removes it. 680 of
+            # them (35G, 2026-11-14..18) filled the 40Gi volume while the
+            # vault itself is ~1G, after which every run died on "Out of
+            # diskspace" writing index.lock. No fetch of ours runs longer
+            # than the 5-min cron, so anything older than an hour is dead.
+            find "$VAULT/.git/objects/pack" -name 'tmp_pack_*' -mmin +60 -delete
             # A killed pull --rebase (or the plugin, which leaves
             # conflict-files-obsidian-git.md when ITS rebase dies) leaves
             # .git/rebase-merge behind; every later rebase then aborts with
