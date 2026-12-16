@@ -1,26 +1,29 @@
-# ArgoCD Application for pitch: the web page, the song server and the note
-# service, in one namespace.
+# ArgoCD Application for pitch: the web page, the song server, the note
+# service and the piano service, in one namespace.
 #
 # Copy to home-systems/k8s/applications/pitch.yaml and let ArgoCD pick it up.
-# Three images, all built in this repo and pushed multi-arch (linux/amd64 and
-# linux/arm64):
-#   ghcr.io/yurifrl/pitch      the note service  (.github/workflows/pitch.yml)
-#   ghcr.io/yurifrl/pitch-api  the song server   (.github/workflows/pitch-api.yml)
-#   ghcr.io/yurifrl/pitch-web  the app's web build (.github/workflows/pitch-web.yml)
-# The note service's tag is its version in server/pitch/pyproject.toml; the
-# other two are pinned to a commit. Bump a tag here to roll it out.
+# Four images, all built in this repo. The first three are pushed multi-arch
+# (linux/amd64 and linux/arm64); the piano is linux/amd64 only:
+#   ghcr.io/yurifrl/pitch        the note service  (.github/workflows/pitch.yml)
+#   ghcr.io/yurifrl/pitch-piano  the piano service (.github/workflows/pitch-piano.yml)
+#   ghcr.io/yurifrl/pitch-api    the song server   (.github/workflows/pitch-api.yml)
+#   ghcr.io/yurifrl/pitch-web    the app's web build (.github/workflows/pitch-web.yml)
+# The note and piano services' tags are their versions in
+# server/pitch/pyproject.toml and server/piano/pyproject.toml; the other two
+# are pinned to a commit. Bump a tag here to roll it out.
 #
 # Addresses: pitch.syscd.space is the web page and pitch-api.syscd.space the
 # song server. The support chart attaches every VirtualService to all three
 # gateways; only the `tailscale` one gets a route (the LAN and the tailnet), so
 # the same hosts on the cloudflare and dev gateways answer 404. Keep it that
 # way: the song server asks no credential, and anyone who reaches it spends the
-# owner's ElevenLabs credit. The note service has no outside address.
+# owner's ElevenLabs credit. The note and piano services have no outside
+# address.
 #
 # The secrets: an ExternalSecret reads 1Password item `pitch` (vault
 # `kubernetes`, the onepassword ClusterSecretStore) into the `pitch` secret:
-# PITCH_SECRET, which the song server sends to the note service, and
-# ELEVENLABS_API_KEY, which pays for every song's lyric timing, and
+# PITCH_SECRET, which the song server sends to the note service and to the
+# piano service, and ELEVENLABS_API_KEY, which pays for every song's lyric timing, and
 # OPENROUTER_API_KEY, which pays for it when a song asks for the listening
 # model instead. Never put a value in this file.
 apiVersion: argoproj.io/v1alpha1
@@ -71,7 +74,7 @@ spec:
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
                 # `version` in server/pitch/pyproject.toml.
-                tag: v0.1.2
+                tag: v0.1.4
                 pullPolicy: IfNotPresent
               containerPort: 8000
               env:
@@ -123,15 +126,88 @@ spec:
               resources:
                 # The model reads a song in 30 s windows, so memory does not
                 # grow with its length: about 2.8 GB at the peak, measured.
-                # With the piano model loaded too the service idles at 1.1 GB
-                # and peaked at 3.5 GB measuring notes and making a piano cover
-                # of a 10 minute song at once (measured on a Mac, 2 threads).
                 requests:
                   cpu: 500m
                   memory: 2Gi
                 limits:
                   cpu: "4"
                   memory: 4Gi
+            # The piano service: plays a song on a piano for the song server's
+            # piano version. Its own deployment so that a failure here costs
+            # only the piano: if it is down, or cannot be scheduled, songs still
+            # import, just without a piano version.
+            - name: piano
+              image:
+                repository: ghcr.io/yurifrl/pitch-piano
+                # Pinned for the same reason as the note service's tag. Bump this
+                # with `version` in server/piano/pyproject.toml.
+                tag: v0.1.0
+                pullPolicy: IfNotPresent
+              # amd64 only: the beat tracker the model needs has no linux/arm64
+              # build, so the image is amd64 only. With no amd64 node available
+              # the pod stays Pending and only the piano is down; the song
+              # server skips it and every song still imports.
+              nodeSelector:
+                kubernetes.io/arch: amd64
+              containerPort: 8000
+              env:
+                # The same shared secret as the note service, on purpose: both
+                # are reached only by the song server, and it needs no new
+                # 1Password property. Required: without it the service refuses
+                # to start.
+                - name: PIANO_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch
+                      key: PITCH_SECRET
+                # Set on purpose: a Service named `piano` makes Kubernetes
+                # inject PIANO_PORT=tcp://<ip>:8000 into every pod of the
+                # namespace, which the service refuses as a port number.
+                - name: PIANO_PORT
+                  value: "8000"
+                # Spelled out rather than inferred: this service is CPU-only.
+                - name: PIANO_DEVICE
+                  value: "cpu"
+                # As many threads as were measured below; left alone, torch
+                # starts one per core of the node and the limit throttles them.
+                - name: OMP_NUM_THREADS
+                  value: "2"
+                # Fifteen minutes of audio, and a 64 MB upload, are the defaults;
+                # they are spelled out so a change is a diff and not a surprise.
+                - name: PIANO_MAX_AUDIO_SECONDS
+                  value: "900"
+                - name: PIANO_MAX_UPLOAD_MB
+                  value: "64"
+              readinessProbe:
+                # The model is loaded before the socket opens, and it is larger
+                # than the note service's, so the first check waits longer.
+                httpGet:
+                  path: /health
+                  port: http
+                initialDelaySeconds: 45
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
+              livenessProbe:
+                # The socket, not /health: /health answers 503 when the model
+                # did not load, and restarting the pod for that would loop
+                # without fixing it and lose the reason it logs and reports.
+                tcpSocket:
+                  port: http
+                initialDelaySeconds: 120
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 4
+              resources:
+                # Measured: 754 MB idle with the model loaded, 2.05 GB at the
+                # peak making a cover of a 10 minute song, which took about 45 s
+                # on 2 threads. One song at a time.
+                requests:
+                  cpu: 250m
+                  memory: 1Gi
+                limits:
+                  cpu: "2"
+                  memory: 3Gi
             # The song server: takes a YouTube link or a file, and answers with
             # the video and the chart. It asks no credential, so the network is
             # the whole of the access control: never route it on a public
@@ -145,7 +221,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: 74a60ea802dbc239442076a0220acd81ee9bc46a
+                tag: 1ac88824207bd5f9be70d12ba8c97d4ea90f3929
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -181,6 +257,17 @@ spec:
                 # out through the gateway and back.
                 - name: PITCH_URL
                   value: http://pitch.pitch.svc.cluster.local:8000
+                # Optional to the service, set here: with it every song also
+                # gets a piano version. The same shared secret the piano service
+                # reads; unset either and the song server logs at boot that the
+                # piano is off, and songs finish without it.
+                - name: PIANO_URL
+                  value: http://piano.pitch.svc.cluster.local:8000
+                - name: PIANO_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch
+                      key: PITCH_SECRET
                 - name: DATA_DIR
                   value: /data
                 # The one browser page allowed to call the service: the web
@@ -208,7 +295,7 @@ spec:
                   value: "6"
                 - name: PITCH_BUDGET_MINUTES
                   value: "10"
-                # The piano version, made while the song is built: the note
+                # The piano version, made while the song is built: the piano
                 # service's cover and the ffmpeg pass that puts it under the
                 # picture. Running out of it only costs the song its piano.
                 - name: PIANO_BUDGET_MINUTES
@@ -293,6 +380,8 @@ spec:
           services:
             - name: pitch
               port: 8000
+            - name: piano
+              port: 8000
             - name: pitch-api
               port: 8080
             - name: web
@@ -300,8 +389,8 @@ spec:
           # Two addresses, both routed only on the `tailscale` gateway (the LAN
           # and the tailnet): pitch.syscd.space is the web page, and
           # pitch-api.syscd.space the song server the page and the phone app
-          # call. The note service has no outside address: the song server
-          # reaches it inside the cluster.
+          # call. The note and piano services have no outside address: the
+          # song server reaches them inside the cluster.
           virtualServices:
             - name: pitch
               service:
