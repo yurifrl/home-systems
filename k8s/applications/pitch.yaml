@@ -71,7 +71,7 @@ spec:
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
                 # `version` in server/pitch/pyproject.toml.
-                tag: v0.1.3
+                tag: v0.1.2
                 pullPolicy: IfNotPresent
               containerPort: 8000
               env:
