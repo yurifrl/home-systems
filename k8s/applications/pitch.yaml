@@ -71,7 +71,7 @@ spec:
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
                 # `version` in server/pitch/pyproject.toml.
-                tag: v0.1.2
+                tag: v0.1.3
                 pullPolicy: IfNotPresent
               containerPort: 8000
               env:
@@ -123,6 +123,9 @@ spec:
               resources:
                 # The model reads a song in 30 s windows, so memory does not
                 # grow with its length: about 2.8 GB at the peak, measured.
+                # With the piano model loaded too the service idles at 1.1 GB
+                # and peaked at 3.5 GB measuring notes and making a piano cover
+                # of a 10 minute song at once (measured on a Mac, 2 threads).
                 requests:
                   cpu: 500m
                   memory: 2Gi
@@ -142,7 +145,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: 8b6f55b377270101fca62cacdf0d190d9ccca39e
+                tag: 74a60ea802dbc239442076a0220acd81ee9bc46a
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -205,6 +208,11 @@ spec:
                   value: "6"
                 - name: PITCH_BUDGET_MINUTES
                   value: "10"
+                # The piano version, made while the song is built: the note
+                # service's cover and the ffmpeg pass that puts it under the
+                # picture. Running out of it only costs the song its piano.
+                - name: PIANO_BUDGET_MINUTES
+                  value: "10"
                 # 240p: the phone draws a small video with the words over it, and
                 # the chart's timing comes from the audio, not from the picture.
                 # It caps the yt-dlp download and the served mp4 together.
@@ -258,7 +266,7 @@ spec:
               replicas: 1
               image:
                 repository: ghcr.io/yurifrl/pitch-web
-                tag: 8b6f55b377270101fca62cacdf0d190d9ccca39e
+                tag: 74a60ea802dbc239442076a0220acd81ee9bc46a
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # nginx-unprivileged runs as uid 101.
