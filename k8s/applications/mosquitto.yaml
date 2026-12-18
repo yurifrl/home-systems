@@ -3,7 +3,8 @@
 # when TrueCharts shut down its public registry, so this deploys the official
 # eclipse-mosquitto image. Its entrypoint already runs `mosquitto -c
 # /mosquitto/config/mosquitto.conf`, so mounting our ConfigMap there is enough.
-# Exposed over MQTT-on-WebSockets at mosquitto.syscd.space / mosquitto.syscd.dev.
+# Exposed over MQTT-on-WebSockets on 443 and raw MQTT/TLS on 8883 at
+# mosquitto.syscd.space / mosquitto.syscd.dev.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -77,3 +78,16 @@ spec:
                 name: mosquitto-websockets
                 namespace: mosquitto
                 port: 9001
+            - name: mosquitto-mqtt
+              hostname: mosquitto
+              domains:
+                live: false
+                space: true
+                xyz: false
+                dev: true
+              tcp:
+                - route:
+                    - destination:
+                        host: mosquitto.mosquitto.svc.cluster.local
+                        port:
+                          number: 1883

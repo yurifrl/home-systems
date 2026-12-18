@@ -73,6 +73,18 @@ spec:
         protocol: HTTP2
       hosts:
         - "ax.syscd.space"
+    # Raw MQTT over TLS for clients without an MQTT-over-WebSockets transport
+    # (AWTRIX NG). TLS terminates here with the wildcard cert; the VirtualService
+    # tcp route forwards plaintext MQTT to the broker.
+    - port:
+        number: 8883
+        name: mqtts
+        protocol: TLS
+      hosts:
+        - "mosquitto.syscd.space"
+      tls:
+        mode: SIMPLE
+        credentialName: syscd-tls
 ---
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
@@ -99,6 +111,15 @@ spec:
         protocol: HTTPS
       hosts:
         - "*.syscd.dev"
+      tls:
+        mode: SIMPLE
+        credentialName: syscd-tls
+    - port:
+        number: 8883
+        name: mqtts
+        protocol: TLS
+      hosts:
+        - "mosquitto.syscd.dev"
       tls:
         mode: SIMPLE
         credentialName: syscd-tls
