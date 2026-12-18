@@ -65,6 +65,14 @@ records:
   # dex/mecatl move to the CF-fronted *.syscd.live routes. external-dns
   # prunes the A + heritage TXT records on sync (owner match).
 
+  # Mosquitto MQTT-over-WebSockets on the dev gateway (LAN/tailnet only).
+  - name: mosquitto-syscd-dev
+    dnsName: mosquitto.syscd.dev
+    recordType: A
+    target: 192.168.68.201
+    proxied: false
+    ttl: 300
+
   # yurifrl.dev -> GitHub Pages (repo yurifrl/yurifrl.github.io, CNAME file
   # holds "yurifrl.dev"). Published by the syscd-dev external-dns instance
   # (crd-only, unproxied). Must stay DNS-only: GitHub needs to see its own IPs
