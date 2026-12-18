@@ -37,6 +37,12 @@ spec:
         valuesObject:
           global:
             hub: docker.io/istio
+          # Gateway pods take image "auto", resolved by the injection webhook
+          # at pod creation. Changing global.hub does not touch the Deployment
+          # pod template, so existing pods keep the retired registry.istio.io
+          # image. This marker rolls the pod onto docker.io/istio/proxyv2.
+          podAnnotations:
+            home-systems/istio-image-hub: docker.io/istio
           service:
             annotations:
               tailscale.com/expose: "true"
