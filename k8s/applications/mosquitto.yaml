@@ -3,7 +3,7 @@
 # when TrueCharts shut down its public registry, so this deploys the official
 # eclipse-mosquitto image. Its entrypoint already runs `mosquitto -c
 # /mosquitto/config/mosquitto.conf`, so mounting our ConfigMap there is enough.
-# Dropped vs the old chart: websockets VirtualService + mqtt-exporter. Re-add if needed.
+# Exposed over MQTT-on-WebSockets at mosquitto.syscd.space / mosquitto.syscd.dev.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -35,21 +35,45 @@ spec:
                   listener 1883
                   allow_anonymous true
                   persistence false
+
+                  listener 9001
+                  protocol websockets
           deployments:
             - name: mosquitto
-              image:
-                repository: eclipse-mosquitto
-                tag: "2"
-                pullPolicy: IfNotPresent
-              containerPort: 1883
               volumes:
                 - name: config
                   configMap:
                     name: mosquitto-config
-              volumeMounts:
-                - name: config
-                  mountPath: /mosquitto/config
+              containers:
+                - name: mosquitto
+                  image: "eclipse-mosquitto:2"
+                  imagePullPolicy: IfNotPresent
+                  ports:
+                    - name: http
+                      containerPort: 1883
+                      protocol: TCP
+                    - name: websocket
+                      containerPort: 9001
+                      protocol: TCP
+                  volumeMounts:
+                    - name: config
+                      mountPath: /mosquitto/config
           services:
             - name: mosquitto
               port: 1883
               targetPort: http
+            - name: mosquitto-websockets
+              selector: mosquitto
+              port: 9001
+              targetPort: websocket
+          virtualServices:
+            - name: mosquitto
+              domains:
+                live: false
+                space: true
+                xyz: false
+                dev: true
+              service:
+                name: mosquitto-websockets
+                namespace: mosquitto
+                port: 9001
