@@ -34,12 +34,14 @@ spec:
       jqPathExpressions:
         - '.spec.template.spec.containers[].env[]?.valueFrom.resourceFieldRef.divisor'
   source:
-    repoURL: https://istio-release.storage.googleapis.com/charts
+    repoURL: https://blob.istio.io/istio-release/charts
     targetRevision: "1.30.8"
     chart: istiod
     helm:
       valuesObject:
         profile: ambient
+        global:
+          hub: docker.io/istio
         pilot:
           # 2026-12-02 outage: the single istiod sat on rpi01 (offsite, reaches
           # the cluster over Tailscale), "Running" but unable to reach the kube

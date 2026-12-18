@@ -26,6 +26,6 @@ spec:
       jqPathExpressions:
         - '.webhooks[]?.failurePolicy'
   source:
-    repoURL: https://istio-release.storage.googleapis.com/charts
+    repoURL: https://blob.istio.io/istio-release/charts
     targetRevision: "1.30.8"
     chart: base

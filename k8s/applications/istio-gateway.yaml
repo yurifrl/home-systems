@@ -26,7 +26,7 @@ spec:
       managedFieldsManagers:
         - argocd-application-controller
   sources:
-    - repoURL: https://istio-release.storage.googleapis.com/charts
+    - repoURL: https://blob.istio.io/istio-release/charts
       targetRevision: "1.30.8"
       chart: gateway
       helm:
@@ -35,6 +35,8 @@ spec:
         # schema validation so the chart renders and syncs.
         skipSchemaValidation: true
         valuesObject:
+          global:
+            hub: docker.io/istio
           service:
             annotations:
               tailscale.com/expose: "true"
