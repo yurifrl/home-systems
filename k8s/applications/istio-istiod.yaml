@@ -35,7 +35,7 @@ spec:
         - '.spec.template.spec.containers[].env[]?.valueFrom.resourceFieldRef.divisor'
   source:
     repoURL: https://blob.istio.io/istio-release/charts
-    targetRevision: "1.30.8"
+    targetRevision: "1.32.2"
     chart: istiod
     helm:
       valuesObject:
