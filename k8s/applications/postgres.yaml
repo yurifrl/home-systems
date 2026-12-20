@@ -112,6 +112,14 @@ spec:
               shared_preload_libraries:
                 - pg_net
                 - pgsodium
+              # A replica that stops following (pg-1 sat stuck from 2026-12-16)
+              # holds a replication slot, and the primary keeps every WAL
+              # segment for it: ~4.6 GB a day here, which filled the primary's
+              # disk on 2026-12-20 and stopped Postgres for every app. With
+              # this cap the primary drops WAL past 4 GB and the stuck replica
+              # is the one that breaks (rebuild it), not the cluster.
+              parameters:
+                max_slot_wal_keep_size: "4GB"
 
             # Declarative role management (reconciled by the operator, also on
             # an existing cluster). These are the LOGIN roles Supabase services
@@ -313,7 +321,9 @@ spec:
 
             storage:
               storageClass: longhorn-ha
-              size: 20Gi
+              # 24Gi, not 20: the full primary cannot start to delete its
+              # WAL, so it needs a little room once (2026-12-20). Data is ~2 GB.
+              size: 24Gi
 
             resources:
               requests:
