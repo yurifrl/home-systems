@@ -1,6 +1,9 @@
-# food-tracker (yurifrl/food-tracker): Food Tracker web + API, no worker,
-# no admin, no Temporal. Shares only the CNPG `pg` cluster and the existing
-# `budget` database (role food_tracker_app, member of syscd) with syscd.
+# food-tracker (yurifrl/food-tracker): Food Tracker web + API + admin SPA, no
+# worker, no Temporal. Shares only the CNPG `pg` cluster with syscd: its data
+# lives in its own database `food_tracker` (role food_tracker_app, owner;
+# postgres.yaml). Until 2026-12-20 it ran on syscd's `budget` database; its
+# tables were copied out then (task budget-jcxv, home-systems de4af268) and
+# syscd's copies of the Health tables now diverge on their own.
 # Secrets: 1Password item `food-tracker` (vault Kubernetes). Image tags come
 # from yurifrl/food-tracker k8s/values.yaml (bumped by its deploy workflow).
 apiVersion: argoproj.io/v1alpha1
@@ -125,11 +128,6 @@ spec:
             # second replica would not see the round a live turn opened.
             - name: food-tracker-api
               replicas: 1
-              # Old pod fully gone before the new one starts: the db-split-copy
-              # init container copies only when no session of the old pod is
-              # left on `budget`.
-              strategy:
-                type: Recreate
               image:
                 repository: ghcr.io/yurifrl/food-tracker-api
                 tag: "latest"
@@ -149,182 +147,6 @@ spec:
                   memory: 64Mi
                 limits:
                   memory: 256Mi
-              # ONE-OFF (task budget-jcxv): copy food-tracker's tables out of the
-              # shared `budget` database into its own `food_tracker` database
-              # before the API starts. MODE=rehearse restores inside a
-              # transaction and rolls back (proves the copy; the API stays on
-              # `budget`). MODE=apply, with the Recreate strategy, copies once
-              # the old pod's sessions are gone, checks every row count and
-              # commits with the marker table public.db_split_copy; a restart
-              # finds the marker and does nothing. Remove once the API runs on
-              # `food_tracker`. Read access to `budget` comes from
-              # food_tracker_app's membership in syscd (postgres.yaml).
-              initContainers:
-                - name: db-split-copy
-                  # pg_dump must not be older than the server (pg 16.14).
-                  image: postgres:16.16-alpine
-                  env:
-                    - name: MODE
-                      value: apply
-                    - name: PGHOST
-                      value: pg-rw.databases.svc.cluster.local
-                    - name: PGUSER
-                      value: food_tracker_app
-                    - name: PGPASSWORD
-                      valueFrom:
-                        secretKeyRef:
-                          name: food-tracker
-                          key: DB_PASSWORD
-                    - name: WORK
-                      value: /work
-                  volumeMounts:
-                    - name: db-split-work
-                      mountPath: /work
-                  resources:
-                    requests:
-                      cpu: 50m
-                      memory: 64Mi
-                    limits:
-                      memory: 256Mi
-                  # No `$$` and no `$(<env var>)` below: Kubernetes rewrites
-                  # both in a container command.
-                  command:
-                    - sh
-                    - -c
-                    - |
-                      set -eu
-                      # Copies food-tracker's tables from the shared `budget` database into its own
-                      # `food_tracker` database (task budget-jcxv). MODE=rehearse restores inside a
-                      # transaction and rolls back; MODE=apply waits until no other session of this
-                      # role is on the source, restores, checks every table's row count against the
-                      # dump and commits together with the marker table public.db_split_copy.
-                      # Re-runs are no-ops once the marker exists; a target that has tables but no
-                      # marker is refused. The source is only read.
-                      : "${MODE:?MODE must be rehearse or apply}"
-                      SRC_DB=${SRC_DB:-budget}
-                      DST_DB=${DST_DB:-food_tracker}
-                      WORK=${WORK:-/work}
-                      # Tables food-tracker reads or writes (api/src). The ones its migrations
-                      # create but it never uses (ourtube 0006/0017, jobs 0030) are left to its
-                      # migration runner, which creates them empty on first boot.
-                      TABLES="users user_passwords auth_login_throttle feature_overrides user_avatars
-                      oauth_clients oauth_grants oauth_codes oauth_refresh_tokens
-                      food_catalog food_portion food_catalog_source_state user_profile log_entry
-                      health_food health_meal health_meal_item health_recipe health_recipe_item
-                      health_weight health_chat_image health_chat_message health_chat_turn
-                      health_chat_settings health_meal_suggestion health_entry_origin
-                      bug_report bug_report_image health_claude_link health_claude_link_pending
-                      schema_migrations"
-                      # food-tracker's migration files (api/db/migrations): only their
-                      # schema_migrations rows are kept; budget's and syscd's other rows go.
-                      MIGRATIONS="0005_health_schema.sql 0006_ourtube_schema.sql 0012_users.sql
-                      0017_poll_state.sql 0018_health_catalog_v2.sql 0019_health_user_fk.sql
-                      0025_oauth.sql 0026_user_avatar.sql 0029_placeholder_people.sql 0030_jobs.sql
-                      0031_health_rebuild.sql 0032_health_search_key.sql
-                      0033_health_energy_backfill.sql 0034_health_nonnegative_nutrients.sql
-                      0035_health_meal_suggestion.sql 0036_health_entry_origin.sql
-                      0037_health_origin_steps.sql 0038_chat_turn_expiry.sql 0101_multi_user.sql
-                      0102_password_login.sql 0103_feature_overrides.sql
-                      0200_health_created_seq.sql 0201_bug_reports.sql 0202_health_claude_link.sql"
-
-                      src() { psql -X -q -t -A -v ON_ERROR_STOP=1 -d "$SRC_DB" "$@"; }
-                      dst() { psql -X -q -t -A -v ON_ERROR_STOP=1 -d "$DST_DB" "$@"; }
-                      echo "db-split-copy: mode=$MODE $SRC_DB -> $DST_DB as $PGUSER@$PGHOST"
-
-                      done_already=$(dst -c "select to_regclass('public.db_split_copy') is not null")
-                      if [ "$done_already" = t ]; then
-                        echo "db-split-copy: already copied, nothing to do"
-                        dst -c "select copied_at, source_db from public.db_split_copy"
-                        exit 0
-                      fi
-                      existing=$(dst -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p') and n.nspname not in ('pg_catalog','information_schema') and n.nspname not like 'pg_toast%'")
-                      if [ "$existing" != 0 ]; then
-                        echo "db-split-copy: REFUSING: $DST_DB has $existing tables but no copy marker"
-                        exit 1
-                      fi
-
-                      if [ "$MODE" = apply ]; then
-                        # The API is the only other client of this role. Copy only once it is gone
-                        # (Recreate strategy), so no write can land in the source after the dump.
-                        tries=0
-                        while :; do
-                          others=$(src -c "select count(*) from pg_stat_activity where usename = current_user and pid <> pg_backend_pid()")
-                          [ "$others" = 0 ] && break
-                          tries=$((tries + 1))
-                          if [ "$tries" -ge 60 ]; then
-                            echo "db-split-copy: REFUSING: $others other session(s) of $PGUSER still open"
-                            exit 1
-                          fi
-                          echo "db-split-copy: waiting for $others other session(s) of $PGUSER to close"
-                          sleep 5
-                        done
-                      fi
-
-                      regs=""
-                      for t in $TABLES; do regs="$regs,'public.$t'"; done
-                      regs="array[${regs#,}]::regclass[]"
-
-                      # Preflight: what pg_dump -t would not carry, or would break the restore.
-                      outside=$(src -c "select conrelid::regclass || ' -> ' || confrelid::regclass from pg_constraint where contype = 'f' and conrelid = any($regs) and not confrelid = any($regs)")
-                      triggers=$(src -c "select tgrelid::regclass || ': ' || tgname from pg_trigger where not tgisinternal and tgrelid = any($regs)")
-                      if [ -n "$outside$triggers" ]; then
-                        echo "db-split-copy: REFUSING: foreign keys out of the copied set or triggers:"
-                        echo "$outside"
-                        echo "$triggers"
-                        exit 1
-                      fi
-                      echo "db-split-copy: non-catalog column types:"
-                      src -c "select distinct format_type(a.atttypid, null) || ' (' || n.nspname || ')' from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_namespace n on n.oid = t.typnamespace where a.attrelid = any($regs) and a.attnum > 0 and not a.attisdropped and n.nspname <> 'pg_catalog'"
-
-                      mkdir -p "$WORK"
-                      {
-                        echo "begin;"
-                        src -c "select format('create extension if not exists %I with schema %I;', e.extname, n.nspname) from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname in ('pgcrypto', 'pg_trgm')"
-                        src -c "select format('create type %I.%I as enum (%s);', n.nspname, t.typname, string_agg(quote_literal(e.enumlabel), ', ' order by e.enumsortorder)) from pg_type t join pg_namespace n on n.oid = t.typnamespace join pg_enum e on e.enumtypid = t.oid where t.oid in (select case when ty.typelem <> 0 and ty.typlen = -1 then ty.typelem else ty.oid end from pg_attribute a join pg_type ty on ty.oid = a.atttypid where a.attrelid = any($regs) and a.attnum > 0 and not a.attisdropped) group by n.nspname, t.typname"
-                      } > "$WORK/pre.sql"
-
-                      set --
-                      for t in $TABLES; do set -- "$@" --table="public.$t"; done
-                      pg_dump -d "$SRC_DB" --strict-names --no-owner --no-privileges \
-                        --no-publications --no-subscriptions --no-security-labels "$@" > "$WORK/dump.sql"
-                      echo "db-split-copy: dump $(wc -c < "$WORK/dump.sql") bytes"
-
-                      # Rows per table as pg_dump wrote them (COPY text format: one line per row).
-                      awk '/^COPY /{t=$2; n=0; inb=1; next} inb && $0=="\\."{print t, n; inb=0; next} inb{n++}' \
-                        "$WORK/dump.sql" > "$WORK/counts"
-                      echo "db-split-copy: rows in dump:"
-                      cat "$WORK/counts"
-                      for t in $TABLES; do
-                        grep -q "^public\.$t " "$WORK/counts" || { echo "db-split-copy: REFUSING: no data block for public.$t"; exit 1; }
-                      done
-
-                      keep=""
-                      for m in $MIGRATIONS; do keep="$keep,'$m'"; done
-                      {
-                        while read -r t n; do
-                          echo "do \$chk\$ begin if (select count(*) from $t) <> $n then raise exception 'row count mismatch on $t: dump had $n'; end if; end \$chk\$;"
-                        done < "$WORK/counts"
-                        echo "delete from public.schema_migrations where filename not in (${keep#,});"
-                        if [ "$MODE" = apply ]; then
-                          echo "create table public.db_split_copy (copied_at timestamptz not null default now(), source_db text not null, row_counts jsonb not null);"
-                          printf "insert into public.db_split_copy (source_db, row_counts) values ('%s', '{" "$SRC_DB"
-                          awk '{printf "%s\"%s\": %s", (NR>1?", ":""), $1, $2}' "$WORK/counts"
-                          echo "}');"
-                          echo "commit;"
-                        else
-                          echo "rollback;"
-                        fi
-                      } > "$WORK/post.sql"
-
-                      cat "$WORK/pre.sql" "$WORK/dump.sql" "$WORK/post.sql" | psql -X -q -v ON_ERROR_STOP=1 -d "$DST_DB" > /dev/null
-                      rm -f "$WORK/dump.sql"
-
-                      if [ "$MODE" = apply ]; then
-                        echo "db-split-copy: committed; rows now in $DST_DB:"
-                        while read -r t n; do echo "$t $(dst -c "select count(*) from $t")"; done < "$WORK/counts"
-                      else
-                        echo "db-split-copy: rehearsal restored and verified every table, rolled back"
-                      fi
               envFrom:
                 - secretRef:
                     name: food-tracker
@@ -353,8 +175,8 @@ spec:
                 - name: ADMIN_ORIGIN
                   value: https://food-admin.syscd.live
                 # `0` seeds the bundled catalog at boot instead of running the
-                # full USDA ingest; syscd still owns the catalog tables while
-                # both apps run on them (plan section 7).
+                # full USDA ingest. The catalog tables are food-tracker's own
+                # now, so turning the ingest on no longer races syscd's.
                 - name: HEALTH_INGEST_ON_BOOT
                   value: "0"
                 # Anthropic without a stored key (food-tracker docs/deploy.md
@@ -380,10 +202,6 @@ spec:
               # this pod must keep running as the namespace's default service
               # account.
               volumes:
-                # Scratch space for the db-split-copy dump.
-                - name: db-split-work
-                  emptyDir:
-                    sizeLimit: 8Gi
                 - name: anthropic-token
                   projected:
                     sources:

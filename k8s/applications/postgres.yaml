@@ -208,17 +208,16 @@ spec:
                 passwordSecret:
                   name: budget-app-db
               # food-tracker app (yurifrl/food-tracker; food-tracker Application)
-              # login role. Uses the EXISTING `budget` database (owned by
-              # `syscd`) while both apps run on it: membership in `syscd` gives
-              # it syscd's rights on syscd-owned objects. Password lives in the
-              # `food-tracker` 1Password item (field DB_PASSWORD); mirrored into
-              # the databases ns as `food-tracker-app-db` by an ExternalSecret in
-              # k8s/applications/food-tracker.yaml.
+              # login role: owns the `food_tracker` database. No membership in
+              # `syscd` any more: it needed one only while it ran on syscd's
+              # `budget` database (until 2026-12-20). Its tables from 0200 on
+              # stay behind in `budget`, owned by it and unused. Password lives
+              # in the `food-tracker` 1Password item (field DB_PASSWORD);
+              # mirrored into the databases ns as `food-tracker-app-db` by an
+              # ExternalSecret in k8s/applications/food-tracker.yaml.
               - name: food_tracker_app
                 ensure: present
                 login: true
-                inRoles:
-                  - syscd
                 passwordSecret:
                   name: food-tracker-app-db
               # budget's own Temporal (budget Application): owns the
@@ -357,17 +356,20 @@ spec:
               ensure: present
               owner: litellm
               databaseReclaimPolicy: retain
-            # syscd-app's database (the name is historical: syscd-app's budget
-            # feature was its first user). budget and food-tracker used to
-            # share it; each now has its own database below.
+            # syscd-app's database (role syscd; the name is historical:
+            # syscd-app's budget feature was its first user). food-tracker ran
+            # on it until 2026-12-20 and now has `food_tracker`; the budget app
+            # still runs on it (role budget_app, member of syscd) until its
+            # squashed schema ships with the move to `budget_app`.
             - name: budget
               ensure: present
               owner: syscd
               databaseReclaimPolicy: retain
             # food-tracker (role food_tracker_app). Its data was copied out of
-            # `budget` by the db-split-copy init container in
-            # food-tracker.yaml. The extensions are the two its migrations
-            # create (0005, 0018), created here by the operator as superuser.
+            # `budget` on 2026-12-20 by a one-off init container (home-systems
+            # de4af268; the marker table public.db_split_copy records the row
+            # counts). The extensions are the two its migrations create (0005,
+            # 0018), created here by the operator as superuser.
             - name: food_tracker
               ensure: present
               owner: food_tracker_app
