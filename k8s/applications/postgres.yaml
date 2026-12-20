@@ -357,9 +357,30 @@ spec:
               ensure: present
               owner: litellm
               databaseReclaimPolicy: retain
+            # syscd-app's database (the name is historical: syscd-app's budget
+            # feature was its first user). budget and food-tracker used to
+            # share it; each now has its own database below.
             - name: budget
               ensure: present
               owner: syscd
+              databaseReclaimPolicy: retain
+            # food-tracker (role food_tracker_app). Its data was copied out of
+            # `budget` by the db-split-copy init container in
+            # food-tracker.yaml. The extensions are the two its migrations
+            # create (0005, 0018), created here by the operator as superuser.
+            - name: food_tracker
+              ensure: present
+              owner: food_tracker_app
+              databaseReclaimPolicy: retain
+              extensions:
+                - name: pgcrypto
+                - name: pg_trgm
+            # budget app (role budget_app). Starts empty: the budget repo's
+            # squashed schema creates everything when budget's DATABASE_URL
+            # moves here.
+            - name: budget_app
+              ensure: present
+              owner: budget_app
               databaseReclaimPolicy: retain
             # syscd Temporal persistence + SQL visibility (both owned by the
             # syscd_temporal role; schema is managed by the chart's schema jobs).
