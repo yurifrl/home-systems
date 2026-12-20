@@ -321,10 +321,14 @@ spec:
 
             storage:
               storageClass: longhorn-ha
-              # 20Gi is plenty: data is ~1.2 GB. When the disk filled with WAL
-              # on 2026-12-20 the fix was deleting the WAL kept for a stuck
-              # replica (pg_archivecleanup on the stopped primary), not growing.
-              size: 20Gi
+              # Data is ~1.2 GB; 20Gi was plenty. It reads 24Gi only because
+              # the size was raised during the 2026-12-20 disk-full incident and
+              # CNPG refuses to lower it again ("can't shrink existing storage").
+              # The incident's real fix was deleting the WAL kept for a stuck
+              # replica (pg_archivecleanup on the stopped primary) plus
+              # max_slot_wal_keep_size above. Longhorn is thin-provisioned, so
+              # the extra 4Gi is a number, not used space. Do not raise it.
+              size: 24Gi
 
             resources:
               requests:
