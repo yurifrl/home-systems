@@ -73,7 +73,11 @@ machine:
   network:
     hostname: pc01
     interfaces:
-      - interface: eth0
+      # Match by MAC: Proxmox virtio net0 is ens18, not eth0. The old
+      # `interface: eth0` never matched, so Talos silently fell back to DHCP on
+      # ens18 and lost the default route when DHCP's route raced the lease.
+      - deviceSelector:
+          hardwareAddr: "bc:24:11:45:72:b6"
         dhcp: false
         addresses:
           - 192.168.68.104/24
