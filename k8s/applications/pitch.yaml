@@ -170,8 +170,10 @@ spec:
                   value: "cpu"
                 # As many threads as the CPU limit below; left alone, torch
                 # starts one per core of the node and the limit throttles them.
+                # Two on purpose: four were slower on macintel01 (360 s against
+                # 243 s for the same song), which has few cores to spare.
                 - name: OMP_NUM_THREADS
-                  value: "4"
+                  value: "2"
                 # Fifteen minutes of audio, and a 64 MB upload, are the defaults;
                 # they are spelled out so a change is a diff and not a surprise.
                 - name: PIANO_MAX_AUDIO_SECONDS
@@ -208,7 +210,7 @@ spec:
                   cpu: 250m
                   memory: 1Gi
                 limits:
-                  cpu: "4"
+                  cpu: "2"
                   memory: 3Gi
             # The song server: takes a YouTube link or a file, and answers with
             # the video and the chart. It asks no credential, so the network is
