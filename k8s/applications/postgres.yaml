@@ -321,9 +321,10 @@ spec:
 
             storage:
               storageClass: longhorn-ha
-              # 24Gi, not 20: the full primary cannot start to delete its
-              # WAL, so it needs a little room once (2026-12-20). Data is ~2 GB.
-              size: 24Gi
+              # 20Gi is plenty: data is ~1.2 GB. When the disk filled with WAL
+              # on 2026-12-20 the fix was deleting the WAL kept for a stuck
+              # replica (pg_archivecleanup on the stopped primary), not growing.
+              size: 20Gi
 
             resources:
               requests:
