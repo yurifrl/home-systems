@@ -125,6 +125,11 @@ spec:
             # second replica would not see the round a live turn opened.
             - name: food-tracker-api
               replicas: 1
+              # Old pod fully gone before the new one starts: the db-split-copy
+              # init container copies only when no session of the old pod is
+              # left on `budget`.
+              strategy:
+                type: Recreate
               image:
                 repository: ghcr.io/yurifrl/food-tracker-api
                 tag: "latest"
@@ -160,7 +165,7 @@ spec:
                   image: postgres:16.16-alpine
                   env:
                     - name: MODE
-                      value: rehearse
+                      value: apply
                     - name: PGHOST
                       value: pg-rw.databases.svc.cluster.local
                     - name: PGUSER
@@ -329,6 +334,13 @@ spec:
                 - configMapRef:
                     name: food-tracker-anthropic
               env:
+                # food-tracker's own database (`food_tracker`); wins over the
+                # item's DATABASE_URL, which still names `budget`.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: food-tracker-db
+                      key: DATABASE_URL
                 - name: APP_BASE_URL
                   value: https://food.syscd.live
                 - name: API_BASE_URL
