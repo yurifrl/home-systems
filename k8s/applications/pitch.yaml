@@ -168,10 +168,10 @@ spec:
                 # Spelled out rather than inferred: this service is CPU-only.
                 - name: PIANO_DEVICE
                   value: "cpu"
-                # As many threads as were measured below; left alone, torch
+                # As many threads as the CPU limit below; left alone, torch
                 # starts one per core of the node and the limit throttles them.
                 - name: OMP_NUM_THREADS
-                  value: "2"
+                  value: "4"
                 # Fifteen minutes of audio, and a 64 MB upload, are the defaults;
                 # they are spelled out so a change is a diff and not a surprise.
                 - name: PIANO_MAX_AUDIO_SECONDS
@@ -201,12 +201,14 @@ spec:
               resources:
                 # Measured: 754 MB idle with the model loaded, 2.05 GB at the
                 # peak making a cover of a 10 minute song, which took about 45 s
-                # on 2 threads. One song at a time.
+                # on 2 threads of an Apple-silicon Mac. On this cluster's amd64
+                # nodes it is far slower: 243 s for a 288 s song on 2 threads,
+                # measured on macintel01. One song at a time.
                 requests:
                   cpu: 250m
                   memory: 1Gi
                 limits:
-                  cpu: "2"
+                  cpu: "4"
                   memory: 3Gi
             # The song server: takes a YouTube link or a file, and answers with
             # the video and the chart. It asks no credential, so the network is
@@ -221,7 +223,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: 0baf0ef33d1b042327597f30f4763a3accd20add
+                tag: d26aaaf2f719e6d8ca873c6f80f2b94d1bc2b03c
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -297,9 +299,11 @@ spec:
                   value: "10"
                 # The piano version, made while the song is built: the piano
                 # service's cover and the ffmpeg pass that puts it under the
-                # picture. Running out of it only costs the song its piano.
+                # picture. Running out of it only costs the song its piano. A
+                # cover takes about as long as the song on this cluster, and
+                # MAX_SONG_SECONDS is ten minutes.
                 - name: PIANO_BUDGET_MINUTES
-                  value: "10"
+                  value: "15"
                 # 240p: the phone draws a small video with the words over it, and
                 # the chart's timing comes from the audio, not from the picture.
                 # It caps the yt-dlp download and the served mp4 together.
