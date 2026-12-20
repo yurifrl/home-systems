@@ -149,9 +149,6 @@ spec:
               # server skips it and every song still imports.
               nodeSelector:
                 kubernetes.io/arch: amd64
-                # Not macintel01: it is the control plane, it is busy, and a
-                # cover of a 5 minute song took 4 to 6 minutes there.
-                kubernetes.io/hostname: pc01
               containerPort: 8000
               env:
                 # The same shared secret as the note service, on purpose: both
