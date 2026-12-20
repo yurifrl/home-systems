@@ -193,18 +193,15 @@ spec:
                 connectionLimit: 30
                 passwordSecret:
                   name: syscd-temporal-db
-              # budget app (yurifrl/budget; budget Application) login role. It
-              # uses the EXISTING `budget` database (owned by `syscd`) while
-              # both apps run on it: membership in `syscd` (inherit, the
-              # default) gives it syscd's rights on syscd-owned objects. Password
-              # lives in the `budget` 1Password item (field DB_PASSWORD);
-              # mirrored into the databases ns as `budget-app-db` by an
-              # ExternalSecret in k8s/applications/budget.yaml.
+              # budget app (yurifrl/budget; budget Application) login role: owns
+              # the `budget_app` database. No membership in `syscd` any more: it
+              # needed one only while it ran on syscd's `budget` database.
+              # Password lives in the `budget` 1Password item (field
+              # DB_PASSWORD); mirrored into the databases ns as `budget-app-db`
+              # by an ExternalSecret in k8s/applications/budget.yaml.
               - name: budget_app
                 ensure: present
                 login: true
-                inRoles:
-                  - syscd
                 passwordSecret:
                   name: budget-app-db
               # food-tracker app (yurifrl/food-tracker; food-tracker Application)
@@ -357,10 +354,10 @@ spec:
               owner: litellm
               databaseReclaimPolicy: retain
             # syscd-app's database (role syscd; the name is historical:
-            # syscd-app's budget feature was its first user). food-tracker ran
-            # on it until 2026-12-20 and now has `food_tracker`; the budget app
-            # still runs on it (role budget_app, member of syscd) until its
-            # squashed schema ships with the move to `budget_app`.
+            # syscd-app's budget feature was its first user). food-tracker
+            # (until 2026-12-20) and the budget app used to run on it; each now
+            # has its own database below. Their old rows stay here, unused by
+            # them.
             - name: budget
               ensure: present
               owner: syscd
@@ -377,9 +374,8 @@ spec:
               extensions:
                 - name: pgcrypto
                 - name: pg_trgm
-            # budget app (role budget_app). Starts empty: the budget repo's
-            # squashed schema creates everything when budget's DATABASE_URL
-            # moves here.
+            # budget app (role budget_app). Started empty: the budget repo's
+            # squashed schema created everything on the API's first boot here.
             - name: budget_app
               ensure: present
               owner: budget_app

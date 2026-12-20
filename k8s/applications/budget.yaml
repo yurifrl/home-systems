@@ -4,14 +4,16 @@
 # not shared with syscd) and the External Secrets for its credentials.
 #
 # Shared with syscd on purpose: only the CNPG `pg` cluster. The API and worker
-# connect to the EXISTING `budget` database (syscd's live data; both apps run
-# against it until syscd's budget is turned off) as role `budget_app`, a
-# member of `syscd` (postgres.yaml `inRoles`). Temporal persistence lives in
-# the new databases budget_temporal + budget_temporal_visibility (role
-# budget_temporal; postgres.yaml).
+# connect to budget's own database `budget_app` as role `budget_app`, its
+# owner (postgres.yaml); the budget repo's squashed schema creates every table
+# there on first boot. Until this move they ran on syscd's `budget` database
+# through membership in `syscd`. Temporal persistence lives in the databases
+# budget_temporal + budget_temporal_visibility (role budget_temporal;
+# postgres.yaml).
 #
 # Secrets: ONE 1Password item, `budget` (vault `kubernetes`): the app env
-# (incl. DB_PASSWORD + DATABASE_URL) plus TEMPORAL_DB_PASSWORD (Temporal's
+# (incl. DB_PASSWORD; its DATABASE_URL field still names `budget` and is
+# overridden by the `budget-db` secret below) plus TEMPORAL_DB_PASSWORD (Temporal's
 # Postgres role) and ARGOCD_SSH_PRIVATE_KEY (ArgoCD's read-only deploy key).
 # Create it with yurifrl/budget scripts/create-1password-item.sh. Because the
 # app secret extracts every field of the item, those two also reach the
@@ -66,6 +68,18 @@ spec:
           externalSecrets:
             # App env (every key of the 1Password item `budget`).
             - name: budget
+            # DATABASE_URL of budget's own database `budget_app`, built from
+            # the item's DB_PASSWORD so the 1Password item (whose DATABASE_URL
+            # still names `budget`) needs no edit. The API and worker read it
+            # through an explicit env entry, which wins over envFrom.
+            - name: budget-db
+              template:
+                data:
+                  DATABASE_URL: "postgres://budget_app:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/budget_app"
+              data:
+                - secretKey: password
+                  key: budget
+                  property: DB_PASSWORD
             # CNPG declarative role password: basic-auth secret in the
             # `databases` ns (the pg cluster's ns). postgres.yaml points the
             # `budget_app` role's passwordSecret at this `budget-app-db` secret.
@@ -146,8 +160,8 @@ spec:
                 limits:
                   memory: 128Mi
             # Bun + Hono API (bun src/index.ts, API_PORT 3100 in the image).
-            # Repeat-rule tick OFF: syscd still runs it on the same data; flip
-            # BUDGET_REPEAT_TICK when syscd's budget is turned off.
+            # Repeat-rule tick ON: budget owns its data in `budget_app`, so
+            # nothing else runs its repeat rules.
             - name: budget-api
               image:
                 repository: ghcr.io/yurifrl/budget-api
@@ -170,6 +184,13 @@ spec:
                 - secretRef:
                     name: budget
               env:
+                # budget's own database (`budget_app`); wins over the item's
+                # DATABASE_URL, which still names `budget`.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: budget-db
+                      key: DATABASE_URL
                 - name: APP_BASE_URL
                   value: https://budget.syscd.live
                 - name: API_BASE_URL
@@ -186,14 +207,14 @@ spec:
                   value: budget
                 - name: TEMPORAL_TASK_QUEUE
                   value: budget-jobs
-                # Must differ from syscd's `prod`: the outbox relay only takes
-                # job runs stamped with its own id (shared jobs.job_runs).
+                # The outbox relay only takes job runs stamped with this id
+                # (jobs.job_runs, budget's own table in `budget_app`).
                 - name: JOBS_INSTANCE_ID
                   value: budget-prod
                 - name: TEMPORAL_UI_URL
                   value: https://budget-temporal.syscd.space
                 - name: BUDGET_REPEAT_TICK
-                  value: "0"
+                  value: "1"
             # Temporal worker + outbox relay (same image as the API, different
             # entrypoint). No HTTP port. Takes the budget-api tag.
             - name: budget-worker
@@ -218,6 +239,13 @@ spec:
                 - secretRef:
                     name: budget
               env:
+                # budget's own database (`budget_app`); wins over the item's
+                # DATABASE_URL, which still names `budget`.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: budget-db
+                      key: DATABASE_URL
                 - name: APP_BASE_URL
                   value: https://budget.syscd.live
                 - name: API_BASE_URL
@@ -237,7 +265,7 @@ spec:
                 - name: TEMPORAL_UI_URL
                   value: https://budget-temporal.syscd.space
                 - name: BUDGET_REPEAT_TICK
-                  value: "0"
+                  value: "1"
             # Admin SPA (Vite static build, busybox httpd on :8080), behind
             # Cloudflare Access (Admin policy) on budget-admin.syscd.live.
             - name: budget-admin
