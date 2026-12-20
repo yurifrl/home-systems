@@ -212,6 +212,16 @@ spec:
                 login: true
                 passwordSecret:
                   name: budget-app-db
+              # pitch song server (yurifrl/pitch; pitch Application) login role:
+              # owns the `pitch` database. Password lives in the `pitch`
+              # 1Password item (field DB_PASSWORD); mirrored into the databases
+              # ns as `pitch-app-db` by an ExternalSecret in
+              # k8s/applications/pitch.yaml.
+              - name: pitch_app
+                ensure: present
+                login: true
+                passwordSecret:
+                  name: pitch-app-db
               # food-tracker app (yurifrl/food-tracker; food-tracker Application)
               # login role: owns the `food_tracker` database. No membership in
               # `syscd` any more: it needed one only while it ran on syscd's
@@ -394,6 +404,12 @@ spec:
             - name: budget_app
               ensure: present
               owner: budget_app
+              databaseReclaimPolicy: retain
+            # pitch song server (role pitch_app). Starts empty: the server
+            # applies its own migrations at boot.
+            - name: pitch
+              ensure: present
+              owner: pitch_app
               databaseReclaimPolicy: retain
             # syscd Temporal persistence + SQL visibility (both owned by the
             # syscd_temporal role; schema is managed by the chart's schema jobs).

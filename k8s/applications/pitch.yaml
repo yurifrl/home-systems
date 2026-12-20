@@ -7,9 +7,9 @@
 #   ghcr.io/yurifrl/pitch        the note service  (.github/workflows/pitch.yml)
 #   ghcr.io/yurifrl/pitch-piano  the piano service (.github/workflows/pitch-piano.yml)
 #   ghcr.io/yurifrl/pitch-api    the song server   (.github/workflows/pitch-api.yml)
-#   ghcr.io/yurifrl/pitch-web    the app's web build (.github/workflows/pitch-web.yml)
+#   ghcr.io/yurifrl/pitch-web    the client's web build (.github/workflows/pitch-web.yml)
 # The note and piano services' tags are their versions in
-# server/pitch/pyproject.toml and server/piano/pyproject.toml; the other two
+# services/pitch/pyproject.toml and services/piano/pyproject.toml; the other two
 # are pinned to a commit. Bump a tag here to roll it out.
 #
 # Addresses: pitch.syscd.space is the web page and pitch-api.syscd.space the
@@ -26,6 +26,22 @@
 # piano service, and ELEVENLABS_API_KEY, which pays for every song's lyric timing, and
 # OPENROUTER_API_KEY, which pays for it when a song asks for the listening
 # model instead. Never put a value in this file.
+#
+# The database: a song's row lives in Postgres now, so a restart no longer
+# forgets a song. The video does not: it stays in the pod's emptyDir, so the
+# files of a finished song still go when the pod does.
+#
+# It uses the one CNPG cluster `pg` in namespace `databases`, the way budget
+# and food-tracker do, and two things must exist before this file works:
+#   - a `DB_PASSWORD` field on the 1Password item `pitch`. Without it the two
+#     database ExternalSecrets below report SecretSyncedError and the song
+#     server will not start.
+#   - the `pitch_app` role and the `pitch` database, declared in
+#     home-systems/k8s/applications/postgres.yaml: the role `ensure: present`,
+#     `login: true`, `passwordSecret.name: pitch-app-db`; the database
+#     `owner: pitch_app`, `databaseReclaimPolicy: retain`.
+# Nothing here creates either one. The tables are the song server's own: it
+# applies its migrations at boot.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -67,13 +83,40 @@ spec:
                 - secretKey: OPENROUTER_API_KEY
                   key: pitch
                   property: OPENROUTER_API_KEY
+            # CNPG declarative role password: basic-auth secret in the
+            # `databases` ns (the pg cluster's ns). postgres.yaml points the
+            # `pitch_app` role's passwordSecret at the resulting `pitch-app-db`
+            # secret.
+            - name: pitch-app-db-roles
+              namespace: databases
+              targetName: pitch-app-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: pitch_app
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: pitch
+                  property: DB_PASSWORD
+            # DATABASE_URL of pitch's own database, assembled from that same
+            # field so the URL itself is never written down anywhere. The song
+            # server reads it through the env entry on pitch-api below.
+            - name: pitch-db
+              template:
+                data:
+                  DATABASE_URL: "postgres://pitch_app:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/pitch"
+              data:
+                - secretKey: password
+                  key: pitch
+                  property: DB_PASSWORD
           deployments:
             - name: pitch
               image:
                 repository: ghcr.io/yurifrl/pitch
                 # Pinned on purpose: the chart's own fallback is `latest` with
                 # Always, which makes a rollout invisible in git. Bump this with
-                # `version` in server/pitch/pyproject.toml.
+                # `version` in services/pitch/pyproject.toml.
                 tag: v0.1.4
                 pullPolicy: IfNotPresent
               containerPort: 8000
@@ -140,7 +183,7 @@ spec:
               image:
                 repository: ghcr.io/yurifrl/pitch-piano
                 # Pinned for the same reason as the note service's tag. Bump this
-                # with `version` in server/piano/pyproject.toml.
+                # with `version` in services/piano/pyproject.toml.
                 tag: v0.1.0
                 pullPolicy: IfNotPresent
               # amd64 only: the beat tracker the model needs has no linux/arm64
@@ -217,15 +260,15 @@ spec:
             # the whole of the access control: never route it on a public
             # gateway (see the VirtualService below).
             - name: pitch-api
-              # One replica, and Recreate: two pods would share nothing, and the
-              # queue lives in the process — a rolling replacement would drop a
-              # song that is being built.
+              # One replica, and Recreate: two pods would share the database but
+              # not `/data`, and the worker lives in the process — a rolling
+              # replacement would drop the song being built.
               replicas: 1
               strategy:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: d26aaaf2f719e6d8ca873c6f80f2b94d1bc2b03c
+                tag: b140bbe4e77e17f293c791a33971214d9f72952b
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -236,6 +279,14 @@ spec:
                 runAsGroup: 1000
                 fsGroup: 1000
               env:
+                # Required: the song server refuses to start without it, and
+                # applies any pending migration before it serves. Assembled by
+                # the `pitch-db` ExternalSecret above, never written by hand.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch-db
+                      key: DATABASE_URL
                 # Required: without it the service refuses to start. Never
                 # logged and never returned; it goes to ElevenLabs only.
                 - name: ELEVENLABS_API_KEY
@@ -359,7 +410,7 @@ spec:
               replicas: 1
               image:
                 repository: ghcr.io/yurifrl/pitch-web
-                tag: b2ce859590acb2b4c398a18546be4e5b64750150
+                tag: b140bbe4e77e17f293c791a33971214d9f72952b
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # nginx-unprivileged runs as uid 101.
