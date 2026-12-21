@@ -154,6 +154,10 @@ configs:
     # REDISDB from these keys.
     redis.server: redis.redis.svc.cluster.local:6379
     redis.db: "8"
+    # Give up on a sync operation after 15 min. Without it a sync waiting on
+    # pods that can never become healthy runs forever (budget, 2026-12-20:
+    # ~11h) and newer commits with the fix are never applied.
+    controller.sync.timeout.seconds: "900"
   cm:
     # Passwordless UI: --disable-auth only opens the API; the web UI still shows
     # a login page without a session. Anonymous access gives the UI a session.
