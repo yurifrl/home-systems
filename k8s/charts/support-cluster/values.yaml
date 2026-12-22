@@ -92,7 +92,7 @@ nicOffloadFix:
 # kubectl + jq (alpine/k8s bundles both).
 nodeReaper:
   enabled: true
-  image: alpine/k8s:1.37.4
+  image: alpine/k8s:1.38.0
   schedule: "*/5 * * * *"
   notReadySeconds: 900
 
@@ -103,7 +103,7 @@ nodeReaper:
 # sole control plane if its Longhorn disk is ever mounted.
 longhornNodeScheduling:
   enabled: true
-  image: alpine/k8s:1.37.4
+  image: alpine/k8s:1.38.0
   schedule: "*/30 * * * *"
   skipNodes: []
 
