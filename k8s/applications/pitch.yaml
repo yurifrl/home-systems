@@ -83,6 +83,9 @@ spec:
                 - secretKey: OPENROUTER_API_KEY
                   key: pitch
                   property: OPENROUTER_API_KEY
+                - secretKey: YOUTUBE_API_KEY
+                  key: pitch
+                  property: YOUTUBE_API_KEY
             # CNPG declarative role password: basic-auth secret in the
             # `databases` ns (the pg cluster's ns). postgres.yaml points the
             # `pitch_app` role's passwordSecret at the resulting `pitch-app-db`
@@ -268,7 +271,7 @@ spec:
                 type: Recreate
               image:
                 repository: ghcr.io/yurifrl/pitch-api
-                tag: b140bbe4e77e17f293c791a33971214d9f72952b
+                tag: e3dbc5330ca54c68fb3733bdb48136ab73bbc7ab
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # The container runs as the image's `bun` user (uid 1000); fsGroup
@@ -302,6 +305,37 @@ spec:
                     secretKeyRef:
                       name: pitch
                       key: OPENROUTER_API_KEY
+                # Lookup and cheap check. The rollout starts with the check off
+                # so old phone builds never meet the new error codes; turn it
+                # on after the updated app is installed.
+                - name: LYRICS_USER_AGENT
+                  value: "pitch/1.0 (+https://pitch.syscd.space)"
+                - name: LYRICS_CHECK_ENABLED
+                  value: "false"
+                - name: LYRICS_CHECK_MAX_ATTEMPTS
+                  value: "3"
+                # Omitted on purpose: falls back to OPENROUTER_MODEL. Set the
+                # cheapest audio-capable model after a live provider check.
+                - name: LYRICS_CHECK_TIMEOUT_SECONDS
+                  value: "45"
+                - name: LYRICS_LOOKUP_TIMEOUT_SECONDS
+                  value: "30"
+                # Musixmatch fallback stays off until its terms/key are
+                # approved and MUSIXMATCH_API_KEY is added to the `pitch`
+                # ExternalSecret above.
+                # - name: MUSIXMATCH_API_KEY
+                #   valueFrom:
+                #     secretKeyRef:
+                #       name: pitch
+                #       key: MUSIXMATCH_API_KEY
+                # Optional to the service: with it the app can search YouTube
+                # by name. Sent to YouTube's Data API only and never logged.
+                - name: YOUTUBE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: pitch
+                      key: YOUTUBE_API_KEY
+                      optional: true
                 - name: PITCH_SECRET
                   valueFrom:
                     secretKeyRef:
@@ -410,7 +444,7 @@ spec:
               replicas: 1
               image:
                 repository: ghcr.io/yurifrl/pitch-web
-                tag: b140bbe4e77e17f293c791a33971214d9f72952b
+                tag: e3dbc5330ca54c68fb3733bdb48136ab73bbc7ab
                 pullPolicy: IfNotPresent
               containerPort: 8080
               # nginx-unprivileged runs as uid 101.
