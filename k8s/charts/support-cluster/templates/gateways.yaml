@@ -73,6 +73,14 @@ spec:
         protocol: HTTP2
       hosts:
         - "ax.syscd.space"
+    # AX presents the internal router SNI and its pod identity. Leave both
+    # ends of mTLS to AX. Match only this dedicated TCP listener.
+    - port:
+        number: 18443
+        name: tcp-ax-guest
+        protocol: TCP
+      hosts:
+        - "istio-system/ax-guest.syscd.space"
     # Raw MQTT over TLS for clients without an MQTT-over-WebSockets transport
     # (AWTRIX NG). TLS terminates here with the wildcard cert; the VirtualService
     # tcp route forwards plaintext MQTT to the broker.
@@ -85,6 +93,23 @@ spec:
       tls:
         mode: SIMPLE
         credentialName: syscd-tls
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: ax-guest
+  namespace: istio-system
+spec:
+  hosts: ["ax-guest.syscd.space"]
+  gateways: ["tailscale"]
+  tcp:
+    - match:
+        - port: 18443
+      route:
+        - destination:
+            host: atenet-router.ate-system.svc.cluster.local
+            port:
+              number: 443
 ---
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
