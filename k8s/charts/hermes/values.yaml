@@ -7,7 +7,7 @@ image:
   # Digest-pinned so Renovate (helm-values manager) PRs a new digest whenever
   # the registry `latest` tag moves — a floating `latest` would never update
   # already-running pods, no matter the pullPolicy.
-  tag: latest@sha256:882d4b0ae50cea8ea0567d64cf71322372c5729b118b3c18566c1d052d2dd8bb
+  tag: latest@sha256:10a73bba4e94edde7680b684cc4be31f02549af7d1d08d1e6812c89c0a6eb9a1
   pullPolicy: Always
 
 imagePullSecrets: []
