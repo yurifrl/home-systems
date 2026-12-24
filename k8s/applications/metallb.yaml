@@ -33,10 +33,25 @@ spec:
       targetRevision: "0.16.2"
       helm:
         valuesObject:
-          resources:
-            limits:
-              cpu: 100m
-              memory: 128Mi
-            requests:
-              cpu: 50m
-              memory: 64Mi
+          controller:
+            # Keep the validation webhook schedulable with a CPU share
+            # and allow bursts while it populates its API caches.
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+            livenessProbe:
+              initialDelaySeconds: 60
+              timeoutSeconds: 5
+              failureThreshold: 6
+            readinessProbe:
+              timeoutSeconds: 5
+            # Prefer workers without making the control plane ineligible.
+            affinity:
+              nodeAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
