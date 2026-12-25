@@ -124,6 +124,26 @@ spec:
               selector: obsidian
               port: 27124
               targetPort: 27125
+          networkPolicies:
+            - name: obsidian
+              podSelector:
+                app: obsidian
+              policyTypes: [Ingress]
+              ingress:
+                # Keep the desktop and Istio ambient's encrypted HBONE tunnel available.
+                - ports:
+                    - port: http
+                    - port: 15008
+                # The Tailscale subnet router advertises the pod CIDR. Only
+                # in-cluster clients may reach the REST proxy directly.
+                - from:
+                    - namespaceSelector:
+                        matchExpressions:
+                          - key: kubernetes.io/metadata.name
+                            operator: NotIn
+                            values: [tailscale]
+                  ports:
+                    - port: rest-api
           virtualServices:
             # Only the desktop is routed through the syscd gateways.
             - name: obsidian.svc
