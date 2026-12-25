@@ -20,11 +20,11 @@ spec:
       labels:
         istio.io/dataplane-mode: ambient
   sources:
-    # PRIVATE: real values (image owner, gitSync repo/subPath) for the bg chart.
+    # Private deployment values, including the Obsidian inventory folder.
     - repoURL: git@github.com:yurifrl/home-systems-values.git
       targetRevision: HEAD
       ref: values
-    # App: public board-games chart (Deployment/Service/PVC/ConfigMap).
+    # The board-games chart supplies the cluster-local Obsidian API URL.
     - repoURL: https://github.com/yurifrl/board-games.git
       targetRevision: HEAD
       path: chart
