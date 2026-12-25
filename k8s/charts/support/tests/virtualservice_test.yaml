@@ -53,6 +53,35 @@ tests:
             - test-service.syscd.live
             - test-service.syscd.xyz
 
+  - it: keeps the desktop hostname and port separate from the resource name
+    set:
+      virtualServices:
+        - name: obsidian.svc
+          hostname: obsidian
+          service:
+            name: obsidian
+            namespace: obsidian
+            port: 3000
+    asserts:
+      - equal:
+          path: metadata.name
+          value: obsidian.svc
+      - equal:
+          path: spec.hosts
+          value:
+            - obsidian.syscd.live
+            - obsidian.syscd.space
+            - obsidian.syscd.xyz
+            - obsidian.syscd.dev
+      - equal:
+          path: spec.http
+          value:
+            - route:
+                - destination:
+                    host: obsidian.obsidian.svc.cluster.local
+                    port:
+                      number: 3000
+
   - it: should render explicitly configured HTTP routes
     set:
       virtualServices:

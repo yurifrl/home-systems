@@ -17,6 +17,9 @@ spec:
       port: {{ .port | required "port is required" }}
       protocol: TCP
       targetPort: {{ .targetPort | default "http" }}
+    {{- with .additionalPorts }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   selector:
     app: {{ .selector | default .name }}
   {{- end }}

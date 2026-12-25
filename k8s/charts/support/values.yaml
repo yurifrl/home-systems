@@ -155,6 +155,10 @@ services: []
   # - name: service-name
   #   port: 80
   #   targetPort: 80
+  #   additionalPorts:              # Extra named Kubernetes Service ports on the same pods
+  #     - name: http-api
+  #       port: 8080
+  #       targetPort: api
 
 # External Secrets configuration
 externalSecrets: []

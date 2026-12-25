@@ -22,4 +22,29 @@ tests:
           value: 8080
       - equal:
           path: spec.selector.app
-          value: test-service 
+          value: test-service
+  - it: exposes an extra named port on the same pods without changing the HTTP port
+    set:
+      services:
+        - name: obsidian
+          port: 3000
+          additionalPorts:
+            - name: http-rest
+              port: 27124
+              targetPort: rest-api
+              protocol: TCP
+    asserts:
+      - equal:
+          path: spec.selector.app
+          value: obsidian
+      - equal:
+          path: spec.ports
+          value:
+            - name: http
+              port: 3000
+              targetPort: http
+              protocol: TCP
+            - name: http-rest
+              port: 27124
+              targetPort: rest-api
+              protocol: TCP

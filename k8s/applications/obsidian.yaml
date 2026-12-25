@@ -113,13 +113,21 @@ spec:
           services:
             - name: obsidian
               port: 3000
-            # Local REST API, proxied by the socat sidecar to the plugin.
+              # Board Games connects to the proxy over HTTP inside the mesh.
+              additionalPorts:
+                - name: http-rest
+                  port: 27124
+                  targetPort: rest-api
+                  protocol: TCP
+            # Keep the existing endpoint until Board Games has rolled over.
             - name: obsidian-rest
               selector: obsidian
               port: 27124
               targetPort: 27125
           virtualServices:
-            - name: obsidian
+            # Only the desktop is routed through the syscd gateways.
+            - name: obsidian.svc
+              hostname: obsidian
               service:
                 name: obsidian
                 namespace: obsidian
