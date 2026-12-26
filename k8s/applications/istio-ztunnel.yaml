@@ -26,7 +26,7 @@ spec:
         - /metadata/annotations
   source:
     repoURL: https://blob.istio.io/istio-release/charts
-    targetRevision: "1.30.8"
+    targetRevision: "1.32.2"
     chart: ztunnel
     helm:
       valuesObject:
