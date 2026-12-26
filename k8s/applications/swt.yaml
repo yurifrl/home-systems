@@ -1,0 +1,57 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: swt
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: swt
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    - repoURL: https://github.com/yurifrl/swt.git
+      targetRevision: main
+      path: chart
+      helm:
+        releaseName: swt
+        valuesObject:
+          transcription:
+            backend: local
+            model: cohere
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: main
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          persistentVolumeClaims:
+            - name: swt
+              storage: 4Gi
+              storageClassName: longhorn-single
+          externalSecrets:
+            - name: swt
+              refreshInterval: 5m
+              data:
+                - secretKey: SWT_SOUNDCORE_EMAIL
+                  key: swt
+                  property: SWT_SOUNDCORE_EMAIL
+                - secretKey: SWT_SOUNDCORE_PASSWORD
+                  key: swt
+                  property: SWT_SOUNDCORE_PASSWORD
+                - secretKey: OPENROUTER_API_KEY
+                  key: swt
+                  property: OPENROUTER_API_KEY
+                # Reuse only the existing vault API key.
+                - secretKey: OBSIDIAN_API_KEY
+                  key: board-games
+                  property: OBSIDIAN_API_KEY
