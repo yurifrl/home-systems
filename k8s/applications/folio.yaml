@@ -1,0 +1,63 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: folio
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: folio
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    # The release workflow pins the two architectures and both images together.
+    - repoURL: https://github.com/yurifrl/meeting-bot.git
+      targetRevision: main
+      path: charts/meeting
+      helm:
+        releaseName: folio
+        valueFiles:
+          - ../../k8s/values.yaml
+        valuesObject:
+          adminOrigin: https://folio.syscd.space
+          adminSecret: folio-admin
+          googleSecret: folio-admin
+          postgres:
+            enabled: true
+            existingSecret: true
+            storageClass: longhorn-single
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: main
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            - name: folio-admin
+              key: meeting-bot
+            - name: folio-db
+              data:
+                - secretKey: password
+                  key: meeting-bot
+                  property: DB_PASSWORD
+              template:
+                data:
+                  password: "{{ .password }}"
+                  url: "postgres://studio:{{ .password | urlquery }}@folio-postgres:5432/studio"
+          virtualServices:
+            - name: folio
+              hosts: [folio.syscd.space]
+              service:
+                name: folio-server
+                namespace: folio
+                port: 4781
