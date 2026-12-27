@@ -1,0 +1,5 @@
+apiVersion: v2
+name: support-duccs
+description: Isolated database, generated application credentials and read-only chart checkout for DUCC
+version: 0.1.0
+type: application

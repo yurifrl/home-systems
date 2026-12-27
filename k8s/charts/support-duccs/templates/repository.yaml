@@ -1,0 +1,39 @@
+# Register only the public-key annotation as a read-only GitHub deploy key.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: SSHKey
+metadata:
+  name: argocd-duccs
+  namespace: argocd
+spec:
+  keyType: ed25519
+  comment: duccs-argocd
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-duccs
+  namespace: argocd
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: argocd-duccs
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+    immutable: true
+    template:
+      engineVersion: v2
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+        annotations:
+          duccs.syscd.space/public-key: "{{ `{{ .publicKey | trim }}` }}"
+      data:
+        type: git
+        url: git@github.com:yurifrl/duccs.git
+        sshPrivateKey: "{{ `{{ .privateKey }}` }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: SSHKey
+          name: argocd-duccs

@@ -1,0 +1,25 @@
+# This application must sync independently of the private DUCC chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: duccs-bootstrap
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: duccs
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  source:
+    repoURL: https://github.com/yurifrl/home-systems.git
+    targetRevision: main
+    path: k8s/charts/support-duccs
