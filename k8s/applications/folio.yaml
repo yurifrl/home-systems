@@ -44,7 +44,22 @@ spec:
         valuesObject:
           externalSecrets:
             - name: folio-admin
-              key: meeting-bot
+              data:
+                - secretKey: ADMIN_PASSWORD
+                  key: meeting-bot
+                  property: ADMIN_PASSWORD
+                - secretKey: GOOGLE_ACCOUNT_1_EMAIL
+                  key: meeting-bot
+                  property: GOOGLE_ACCOUNT_1_EMAIL
+                - secretKey: GOOGLE_ACCOUNT_1_PASSWORD
+                  key: meeting-bot
+                  property: GOOGLE_ACCOUNT_1_PASSWORD
+            - name: folio-freefall
+              namespace: folio-desktops
+              data:
+                - secretKey: OPENROUTER_API_KEY
+                  key: meeting-bot
+                  property: OPENROUTER_API_KEY
             - name: folio-db
               data:
                 - secretKey: password
