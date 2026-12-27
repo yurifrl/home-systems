@@ -218,6 +218,10 @@ spec:
                       podSelector:
                         matchLabels:
                           app.kubernetes.io/instance: swt
+                    # Istio ambient rewrites this cluster's IPv4 kubelet probes
+                    # to a link-local source before Cilium checks ingress.
+                    - ipBlock:
+                        cidr: 169.254.7.127/32
                   ports:
                     - port: swt-writer
                       protocol: TCP
