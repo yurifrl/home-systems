@@ -46,6 +46,21 @@ spec:
                 - secretKey: GITHUB_WEBHOOK_SECRET
                   key: obsidian
                   property: GITHUB_WEBHOOK_SECRET
+            # Emit only the writer token. The source is the existing 256-bit
+            # Obsidian key. Keep this template identical in both namespaces.
+            - name: swt-writer
+              refreshInterval: 5m
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+              template:
+                engineVersion: v2
+                mergePolicy: Replace
+                data:
+                  SWT_WRITER_TOKEN: '{{ if ge (len .vaultKey) 32 }}{{ printf "swt-writer/v1:%s" .vaultKey | sha256sum }}{{ end }}'
+              data:
+                - secretKey: vaultKey
+                  key: board-games
+                  property: OBSIDIAN_API_KEY
           deployments:
             - name: obsidian
               # RWO volume (longhorn-single): tear down old pod before starting new one,
