@@ -23,8 +23,10 @@ spec:
   # duccs-bootstrap owns the namespace, repository access, database and keys.
   source:
     repoURL: git@github.com:yurifrl/duccs.git
-    targetRevision: bba106d6b6dbea1fae5d4e52427b21269fc5bec3
-    path: charts/duccs
+    # Private tag charts/duccs/0.1.0 contains just the release chart at its root.
+    # Cut future chart tags with git subtree split --prefix=charts/duccs <release>.
+    targetRevision: 53c5ebffede3a08e33fede9e4c48278f1f9063f1
+    path: .
     helm:
       releaseName: duccs
       valuesObject:
