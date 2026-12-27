@@ -23,7 +23,7 @@ spec:
   # duccs-bootstrap owns the namespace, repository access, database and keys.
   source:
     repoURL: git@github.com:yurifrl/duccs.git
-    targetRevision: ab3d0c5e922cc1b6c8d5bf0505454ec8f08adcc5
+    targetRevision: bba106d6b6dbea1fae5d4e52427b21269fc5bec3
     path: charts/duccs
     helm:
       releaseName: duccs
@@ -31,7 +31,7 @@ spec:
         origin: https://duccs.syscd.space
         image:
           repository: ghcr.io/yurifrl/duccs
-          digest: sha256:0aab2bce96b407be8a0f5cd40da51e97cb5dfa27ccf9f3aa8015d15c4d8ddbe0
+          digest: sha256:2cc2a1a7631d71df6ac5c46cf52f8bb94975a5721e24c4cd62fd6cabc7734912
         existingSecret: duccs
         database:
           existingSecret: duccs-pg-app
