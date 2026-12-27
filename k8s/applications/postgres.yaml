@@ -70,6 +70,14 @@ spec:
             postgresql: "16"
 
           cluster:
+            # Barman's newer AWS SDK adds checksums that GCS's S3 API rejects
+            # with SignatureDoesNotMatch on every upload.
+            env:
+              - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                value: when_required
+              - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+                value: when_required
+
             # 3 instances for HA: 1 primary + 2 streaming replicas across nodes
             # (CNPG manages replication + automatic failover). Requires >=3
             # schedulable nodes with healthy Longhorn so replicas land on
