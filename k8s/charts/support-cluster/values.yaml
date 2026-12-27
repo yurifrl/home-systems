@@ -2,6 +2,10 @@
 # This determines whether VMServiceScrape (VictoriaMetrics) or ServiceMonitor (Prometheus Operator) resources are used
 monitoringProvider: victoriametrics
 
+# Match the desired cluster.instances in k8s/applications/postgres.yaml.
+cnpg:
+  expectedInstances: 3
+
 # Feature flags for enabling different components
 features:
   serviceLevelObjectives: false 

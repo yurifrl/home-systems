@@ -2,6 +2,7 @@ suite: test support-cluster chart
 templates:
   - tailscale/connector.yaml
   - monitoring/cloudflare-tunnel.yaml
+  - monitoring/cnpg.yaml
   - monitoring/victoriametrics-watchdog.yaml
   - longhorn-node-scheduling.yaml
   - monitoring/nic-offload-fix.yaml
@@ -10,6 +11,7 @@ templates:
 tests:
   - it: should render connector correctly
     template: tailscale/connector.yaml
+    documentIndex: 0
     values:
       - ../test.yaml
     asserts:
@@ -46,6 +48,62 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].args[0]
           pattern: 'vm_free_disk_space_bytes/'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'vmks-kube-state-metrics:8080/metrics'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'PostgresReadinessDegraded'
+
+  - it: should route both PostgreSQL failure modes through the production receiver
+    template: monitoring/cnpg.yaml
+    asserts:
+      - isKind:
+          of: VMRule
+      - equal:
+          path: metadata.namespace
+          value: monitoring
+      - equal:
+          path: spec.groups[0].rules[0].alert
+          value: PostgresClusterDown
+      - equal:
+          path: spec.groups[0].rules[0].for
+          value: 1m
+      - equal:
+          path: spec.groups[0].rules[0].labels.severity
+          value: critical
+      - equal:
+          path: spec.groups[0].rules[1].alert
+          value: PostgresInstanceDown
+      - equal:
+          path: spec.groups[0].rules[1].for
+          value: 5m
+      - equal:
+          path: spec.groups[0].rules[1].labels.severity
+          value: warning
+      - equal:
+          path: spec.groups[0].rules[*].labels.environment
+          value: production
+
+  - it: should check the SQL role and detect even a fully missing PostgreSQL target
+    template: monitoring/cnpg.yaml
+    set:
+      cnpg.expectedInstances: 4
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'cnpg_pg_replication_in_recovery\{job="monitoring/cnpg-pg",namespace="databases"\}'
+      - matchRegex:
+          path: spec.groups[0].rules[1].expr
+          pattern: 'count\(healthy\) < 4'
+
+  - it: should skip the CNPG VMRule for other monitoring providers
+    template: monitoring/cnpg.yaml
+    set:
+      monitoringProvider: prometheus-operator
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: should enforce replica scheduling on every longhorn node
     template: longhorn-node-scheduling.yaml

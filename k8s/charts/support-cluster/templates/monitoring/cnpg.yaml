@@ -1,0 +1,67 @@
+{{- if eq .Values.monitoringProvider "victoriametrics" }}
+{{- $instances := .Values.cnpg.expectedInstances }}
+{{- $target := `job="monitoring/cnpg-pg",namespace="databases"` }}
+{{- $pods := `kube_pod_status_ready{namespace="databases",pod=~"pg-[0-9]+",condition="true"}` }}
+{{- /* Keep the SQL role (0 = primary, 1 = standby). A fenced instance can
+       still serve HTTP and even report collector_up. Reject known unready
+       pods, but keep checking PostgreSQL if kube-state-metrics goes away. */}}
+{{- $healthy := printf `min by (pod) (
+  cnpg_pg_replication_in_recovery{%[1]s}
+  and on (pod, instance) (cnpg_collector_up{%[1]s} == 1)
+  and on (pod, instance) (up{%[1]s} == 1)
+  unless on (pod) (%[2]s == 0)
+)` $target $pods }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cnpg-pg-rules
+  namespace: monitoring
+  labels:
+    prometheus: k8s
+    role: alert-rules
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: cnpg-pg.rules
+      rules:
+        - alert: PostgresClusterDown
+          expr: |
+            absent(
+              {{- $healthy | nindent 14 }} == 0
+            )
+          for: 1m
+          labels:
+            severity: critical
+            environment: production
+            service: postgres
+            namespace: databases
+            cnpg_cluster: pg
+          annotations:
+            summary: "PostgreSQL databases/pg has no healthy primary"
+            description: "No ready instance reports a writable primary for 1m. Check pg-rw, kubectl cnpg status pg -n databases and the CNPG scrape targets."
+
+        # Prefer one alert per failed pod. If discovery and Kubernetes both
+        # lose the pod, compare against desired capacity without pinning IDs.
+        # A primary outage is covered by the critical alert above.
+        - alert: PostgresInstanceDown
+          expr: |
+            WITH (
+              healthy = {{- $healthy | nindent 16 }},
+              known = group by (pod) ({{ $pods }} or up{ {{- $target }}})
+            )
+            (
+              (known unless on (pod) healthy)
+              or on () (count(healthy) < {{ $instances }})
+            ) and on () (min(healthy) == 0)
+          for: 5m
+          labels:
+            severity: warning
+            environment: production
+            service: postgres
+            namespace: databases
+            cnpg_cluster: pg
+          annotations:
+            summary: {{ printf `PostgreSQL databases/pg {{ if $labels.pod }}instance {{ $labels.pod }} is unavailable{{ else }}has only {{ $value }} of %v healthy instances{{ end }}` $instances | quote }}
+            description: "Instance unavailable or missing for 5m. Check kubectl -n databases get pods -l cnpg.io/cluster=pg and replication in kubectl cnpg status pg -n databases."
+{{- end }}

@@ -38,20 +38,62 @@ spec:
                 ends=$(date -u -d "@$(($(date +%s) + 180))" +%Y-%m-%dT%H:%M:%SZ)
                 [ "$4" = true ] || ends=$(date -u +%Y-%m-%dT%H:%M:%SZ)
                 curl -fsS --max-time 10 -H 'Content-Type: application/json' \
-                  -d "[{\"labels\":{\"alertname\":\"$1\",\"severity\":\"$2\",\"environment\":\"production\",\"service\":\"victoriametrics-watchdog\"},\"annotations\":{\"summary\":\"$3\"},\"startsAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"endsAt\":\"$ends\"}]" \
+                  -d "[{\"labels\":{\"alertname\":\"$1\",\"severity\":\"$2\",\"environment\":\"production\",\"service\":\"${5:-victoriametrics-watchdog}\"},\"annotations\":{\"summary\":\"$3\"},\"startsAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"endsAt\":\"$ends\"}]" \
                   "$alertmanager" >/dev/null
               }
 
+              # VMAlert cannot evaluate the CNPG rules without storage. Count
+              # Ready pods directly during that outage, even if a pod vanished.
+              pg_failures=0
+              pg_empty=0
+              pg_active=
+              pg_readiness() {
+                expected={{ .Values.cnpg.expectedInstances }}
+                ready=$expected
+                if [ "$1" = true ]; then
+                  curl -fsS --max-time 30 http://vmks-kube-state-metrics:8080/metrics -o /tmp/kube-state || return
+                  ready=$(awk '
+                    /^kube_pod_status_ready\{/ && /condition="true"/ {
+                      seen=1
+                      if (/namespace="databases"/ && /pod="pg-[0-9]+"/) ready += $2
+                    }
+                    END { if (seen) print ready+0 }
+                  ' /tmp/kube-state)
+                  # A broken metrics response is not proof of a DB outage.
+                  [ -n "$ready" ] || return
+                fi
+
+                # First bad observation starts the timer. Recheck every minute.
+                pg_severity=
+                if [ "$ready" -lt "$expected" ]; then pg_failures=$((pg_failures + 1)); else pg_failures=0; fi
+                if [ "$ready" -eq 0 ]; then pg_empty=$((pg_empty + 1)); else pg_empty=0; fi
+                if [ "$pg_empty" -ge 2 ]; then
+                  pg_severity=critical
+                elif [ "$pg_failures" -ge 6 ]; then
+                  pg_severity=warning
+                fi
+
+                if [ -n "$pg_active" ] && [ "$pg_active" != "$pg_severity" ]; then
+                  alert PostgresReadinessDegraded "$pg_active" 'PostgreSQL databases/pg fallback check cleared' false postgres
+                fi
+                if [ -n "$pg_severity" ]; then
+                  alert PostgresReadinessDegraded "$pg_severity" "PostgreSQL databases/pg has $ready of $expected Ready pods while VictoriaMetrics is unavailable" true postgres
+                fi
+                pg_active=$pg_severity
+              }
+
               while true; do
+                vm_down=true
                 if curl -fsS --max-time 10 http://vmsingle-vmks:8428/metrics -o /tmp/vmsingle; then
                   free=$(awk '$1 ~ /^vm_free_disk_space_bytes/ { print $NF; exit }' /tmp/vmsingle)
                   readonly=$(awk '$1 ~ /^vm_storage_is_read_only/ { print $NF; exit }' /tmp/vmsingle)
                   if [ -n "$free" ] && [ -n "$readonly" ]; then
+                    vm_down=false
                     alert VictoriaMetricsUnavailable critical 'VictoriaMetrics is unavailable' false
                     percent=$(awk -v free="$free" -v total="$STORAGE_CAPACITY_BYTES" 'BEGIN { print free * 100 / total }')
-                    low=$(awk -v value="$percent" 'BEGIN { print value < 15 && value >= 5 ? "true" : "false" }')
-                    critical=$(awk -v value="$percent" 'BEGIN { print value < 5 ? "true" : "false" }')
-                    read_only=$(awk -v value="$readonly" 'BEGIN { print value == 1 ? "true" : "false" }')
+                    low=$(awk -v value="$percent" 'BEGIN { print (value < 15 && value >= 5 ? "true" : "false") }')
+                    critical=$(awk -v value="$percent" 'BEGIN { print (value < 5 ? "true" : "false") }')
+                    read_only=$(awk -v value="$readonly" 'BEGIN { print (value == 1 ? "true" : "false") }')
                     alert VictoriaMetricsStorageLow warning 'VictoriaMetrics has less than 15% free storage' "$low"
                     alert VictoriaMetricsStorageCritical critical 'VictoriaMetrics has less than 5% free storage' "$critical"
                     alert VictoriaMetricsReadOnly critical 'VictoriaMetrics storage is read-only' "$read_only"
@@ -74,6 +116,7 @@ spec:
                 fi
                 alert VictoriaMetricsRemoteWriteDown critical 'VictoriaMetrics remote-write is failing' "$remote_write"
 
+                pg_readiness "$vm_down"
                 sleep 60
               done
           resources:
