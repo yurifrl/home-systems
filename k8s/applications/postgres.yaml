@@ -459,7 +459,7 @@ spec:
             data:
               compression: gzip
               encryption: ""
-            retentionPolicy: 14d
+            retentionPolicy: 6m
             scheduledBackups:
               - name: daily-backup
                 # CNPG cron has a seconds field: 03:00:00 daily.

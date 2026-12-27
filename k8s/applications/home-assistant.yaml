@@ -102,9 +102,18 @@ spec:
           # Backup the PVC created by the upstream chart's volumeClaimTemplate.
           longhornBackups:
             - pvc: home-assistant-home-assistant-0
-              # Keep the latest 30 successful backups.
-              schedule: "0 2 * * *"
-              retain: 30
+              # Longhorn limits each recurring job to 100 backups. Split the
+              # week across jobs to retain at least six months of daily backups.
+              schedule: "0 2 * * 0,1,2"
+              retain: 100
+            - pvc: home-assistant-home-assistant-0
+              name: home-assistant-wed-thu
+              schedule: "0 2 * * 3,4"
+              retain: 100
+            - pvc: home-assistant-home-assistant-0
+              name: home-assistant-fri-sat
+              schedule: "0 2 * * 5,6"
+              retain: 100
 
              
 # Chart: https://github.com/pajikos/home-assistant-helm-chart

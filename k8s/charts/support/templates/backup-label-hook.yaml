@@ -40,7 +40,7 @@ roleRef:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: label-backup-{{ .pvc }}
+  name: label-backup-{{ .name | default .pvc }}
   namespace: {{ $.Release.Namespace }}
   annotations:
     "helm.sh/hook": post-install,post-upgrade
@@ -62,7 +62,7 @@ spec:
               set -e
               PVC="{{ .pvc }}"
               NS="{{ $.Release.Namespace }}"
-              JOB="backup-{{ .pvc }}"
+              JOB="backup-{{ .name | default .pvc }}"
               echo "Resolving volume for PVC $PVC in $NS..."
               VOLUME=""
               i=1

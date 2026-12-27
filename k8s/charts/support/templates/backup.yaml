@@ -5,7 +5,7 @@
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
-  name: backup-{{ .pvc }}
+  name: backup-{{ .name | default .pvc }}
   namespace: longhorn-system
   labels:
     app.kubernetes.io/managed-by: support
