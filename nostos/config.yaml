@@ -175,7 +175,13 @@ nodes:
     # leader election crash-looped ("leader election lost") for two weeks.
     # The node boots a UKI, so machine.install.extraKernelArgs is ignored — the
     # args MUST live in the schematic. (Previous id: 8f04ea6b...47da1.)
-    schematic_id: d43eb6db072008d7ded4c53a5014d019f2f2b0ecb8c3b06c8d16088cdf5d538a
+    #
+    # 2026-12-27: tsc=reliable only skips the watchdog. Boot-time calibration
+    # still failed ("Fast TSC calibration failed"), leaving acpi_pm and hanging
+    # the node. tsc_early_khz hands the kernel the frequency; the value is the
+    # Intel Mac's `sysctl -n machdep.tsc.frequency` / 1000, so update it if the
+    # host changes. (Previous id: d43eb6db...d538a.)
+    schematic_id: c38bbb6c25fb0f2e7ea8476dd6664f4c5a1c9bf331a366e1a073d3cc08348f1c
     boot:
       method: pxe
   proxmox-pc01:
