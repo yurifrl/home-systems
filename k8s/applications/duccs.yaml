@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: duccs
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: duccs
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m
+  # duccs-bootstrap owns the namespace, repository access, database and keys.
+  source:
+    repoURL: git@github.com:yurifrl/duccs.git
+    targetRevision: ab3d0c5e922cc1b6c8d5bf0505454ec8f08adcc5
+    path: charts/duccs
+    helm:
+      releaseName: duccs
+      valuesObject:
+        origin: https://duccs.syscd.space
+        image:
+          repository: ghcr.io/yurifrl/duccs
+          digest: sha256:0aab2bce96b407be8a0f5cd40da51e97cb5dfa27ccf9f3aa8015d15c4d8ddbe0
+        existingSecret: duccs
+        database:
+          existingSecret: duccs-pg-app
+        virtualService:
+          enabled: true
+          gateways:
+            - istio-system/tailscale
