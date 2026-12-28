@@ -19,7 +19,22 @@ spec:
     managedNamespaceMetadata:
       labels:
         istio.io/dataplane-mode: ambient
-  source:
-    repoURL: https://github.com/yurifrl/home-systems.git
-    targetRevision: main
-    path: k8s/charts/support-duccs
+  sources:
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: main
+      path: k8s/charts/support-duccs
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: main
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            # Standard Login fields support 1Password autofill. Limit the environment to this pair.
+            - name: duccs-auth
+              data:
+                - secretKey: DUCC_USERNAME
+                  key: duccs
+                  property: username
+                - secretKey: DUCC_PASSWORD
+                  key: duccs
+                  property: password
