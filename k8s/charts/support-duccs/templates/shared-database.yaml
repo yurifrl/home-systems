@@ -1,0 +1,65 @@
+# Generate the database role credential once, independently of the DUCC token.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: duccs-app-db
+  namespace: databases
+spec:
+  length: 64
+  digits: 16
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: duccs-app-db
+  namespace: databases
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=confirm,Delete=confirm
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: duccs-app-db
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+    immutable: true
+    template:
+      engineVersion: v2
+      type: kubernetes.io/basic-auth
+      data:
+        username: duccs_app
+        password: "{{ `{{ .password }}` }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: duccs-app-db
+---
+# Read just this role's password. DUCC has no access to the databases namespace.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: duccs-shared-db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=confirm,Delete=confirm
+spec:
+  refreshPolicy: CreatedOnce
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: kubernetes-databases
+  target:
+    name: duccs-shared-db
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+    immutable: true
+    template:
+      engineVersion: v2
+      data:
+        uri: "postgresql://duccs_app:{{ `{{ .password | urlquery }}` }}@pg-rw.databases.svc.cluster.local:5432/duccs"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: duccs-app-db
+        property: password
