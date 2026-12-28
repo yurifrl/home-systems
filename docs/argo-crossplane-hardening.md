@@ -48,6 +48,12 @@ exception: crossplane-rbac-manager (100m/256Mi request, 500m/512Mi limit),
 because it supplies provider RBAC/SafeStart and formerly crashed through the
 cross-LAN Service VIP.
 
+Since 2026-12-28 the control plane carries the `NoSchedule` taint, and only
+these may tolerate it, picked by hand by the owner: the Kubernetes, etcd,
+network, storage and metrics agents that run on every node,
+`crossplane-rbac-manager`, `nostos-bootstrap` and `bind9`. Do not add to this
+list without asking.
+
 ## Workstreams
 
 ### A. Crossplane core reliability
