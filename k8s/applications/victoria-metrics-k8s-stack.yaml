@@ -91,8 +91,16 @@ spec:
           # ----------------------------------------------------------------
           # Storage / query engine (single node)
           # ----------------------------------------------------------------
+          # tk-vhz reset, phase 1. Keep VMAlert and Grafana on their existing
+          # endpoints while Argo CD retires only the old store and its write queue.
+          external:
+            vm:
+              read:
+                url: http://vmsingle-vmks.monitoring.svc.cluster.local.:8428
+              write:
+                url: http://vmsingle-vmks.monitoring.svc.cluster.local.:8428/api/v1/write
           vmsingle:
-            enabled: true
+            enabled: false
             spec:
               priorityClassName: platform-critical
               port: "8428"
@@ -138,7 +146,7 @@ spec:
           # Scraper
           # ----------------------------------------------------------------
           vmagent:
-            enabled: true
+            enabled: false
             spec:
               priorityClassName: platform-critical
               port: "8429"
@@ -294,6 +302,11 @@ spec:
           # the bundled Grafana sidecar.
           defaultDashboards:
             enabled: true
+            sources:
+              victoriametrics-single-node:
+                enabled: true
+              victoriametrics-vmagent:
+                enabled: true
             annotations:
               argocd.argoproj.io/sync-options: ServerSideApply=true
 
