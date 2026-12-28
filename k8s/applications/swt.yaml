@@ -26,11 +26,44 @@ spec:
       helm:
         releaseName: swt
         valuesObject:
+          pollInterval: 2s
+          timezone: America/Sao_Paulo
+          secretName: swt
+          claimName: swt
           obsidian:
             url: http://obsidian.obsidian.svc:27124
+            folder: _Meta/Raw/Transcriptions/Soundcore
+            # Set a writer URL to use the folder-only sidecar instead of the plugin.
+            writerURL: ""
+            writerSecret: swt-writer
+
           transcription:
-            backend: local
-            model: cohere
+            backend: local     # local or openrouter. Local never falls back to the cloud.
+            model: cohere      # cohere (Transcribe 2 Nano) or parakeet (TDT 0.6B v3)
+            threads: 3
+
+          # Keep CPU-heavy inference away from the API server when workers are available.
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: node-role.kubernetes.io/control-plane
+                        operator: DoesNotExist
+
+          resources:
+            worker:
+              requests: { cpu: 50m, memory: 128Mi }
+              limits: { memory: 1536Mi }
+            login:
+              requests: { cpu: 25m, memory: 128Mi }
+              limits: { memory: 1Gi }
+            local:
+              requests: { cpu: 750m, memory: 1Gi }
+              limits: { cpu: "3", memory: 3Gi }
+
+
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: main
       path: k8s/charts/support
