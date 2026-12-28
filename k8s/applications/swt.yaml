@@ -27,7 +27,7 @@ spec:
         releaseName: swt
         valuesObject:
           obsidian:
-            writerURL: http://obsidian.obsidian.svc:27126
+            url: http://obsidian.obsidian.svc:27124
           transcription:
             backend: local
             model: cohere
@@ -43,6 +43,8 @@ spec:
           externalSecrets:
             - name: swt
               refreshInterval: 5m
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
               data:
                 - secretKey: SWT_SOUNDCORE_EMAIL
                   key: swt
@@ -53,18 +55,7 @@ spec:
                 - secretKey: OPENROUTER_API_KEY
                   key: swt
                   property: OPENROUTER_API_KEY
-            # Emit only the writer token. The source is the existing 256-bit
-            # Obsidian key. Keep this template identical in both namespaces.
-            - name: swt-writer
-              refreshInterval: 5m
-              annotations:
-                argocd.argoproj.io/sync-wave: "-1"
-              template:
-                engineVersion: v2
-                mergePolicy: Replace
-                data:
-                  SWT_WRITER_TOKEN: '{{ if ge (len .vaultKey) 32 }}{{ printf "swt-writer/v1:%s" .vaultKey | sha256sum }}{{ end }}'
-              data:
-                - secretKey: vaultKey
+                # Reuse only the existing vault API key.
+                - secretKey: OBSIDIAN_API_KEY
                   key: board-games
                   property: OBSIDIAN_API_KEY
