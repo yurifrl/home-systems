@@ -20,16 +20,18 @@ spec:
         duration: 10s
         factor: 2
         maxDuration: 2m
-  # duccs-bootstrap owns the namespace, repository access, database and keys.
+  # duccs-bootstrap owns the namespace, repository access, role credential and keys.
   source:
     repoURL: git@github.com:yurifrl/duccs.git
-    # Private tag charts/duccs/0.1.0 contains just the release chart at its root.
+    # Private tag charts/duccs/0.2.0 contains just the release chart at its root.
     # Cut future chart tags with git subtree split --prefix=charts/duccs <release>.
-    targetRevision: 53c5ebffede3a08e33fede9e4c48278f1f9063f1
+    targetRevision: f296895f0c63f879fb367169a9d7b777e73c211a
     path: .
     helm:
       releaseName: duccs
       valuesObject:
+        # Release the sole database writer while transferring the workspace.
+        suspended: true
         origin: https://duccs.syscd.space
         image:
           repository: ghcr.io/yurifrl/duccs
