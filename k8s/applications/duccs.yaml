@@ -35,6 +35,8 @@ spec:
           repository: ghcr.io/yurifrl/duccs
           digest: sha256:b02d88fc11aa7bfd6d568fb62fad640fead94e93a1b812ed69aef494c54f3230
         existingSecret: duccs
+        auth:
+          existingSecret: duccs-auth
         database:
           existingSecret: duccs-shared-db
         virtualService:
