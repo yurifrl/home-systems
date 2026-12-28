@@ -30,15 +30,13 @@ spec:
     helm:
       releaseName: duccs
       valuesObject:
-        # Release the sole database writer while transferring the workspace.
-        suspended: true
         origin: https://duccs.syscd.space
         image:
           repository: ghcr.io/yurifrl/duccs
-          digest: sha256:2cc2a1a7631d71df6ac5c46cf52f8bb94975a5721e24c4cd62fd6cabc7734912
+          digest: sha256:06f8702d0a7cf4c821331840fff2697757819e2d1c616fb6d5346686e14c95e1
         existingSecret: duccs
         database:
-          existingSecret: duccs-pg-app
+          existingSecret: duccs-shared-db
         virtualService:
           enabled: true
           gateways:
