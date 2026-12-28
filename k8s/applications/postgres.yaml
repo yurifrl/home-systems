@@ -221,6 +221,14 @@ spec:
                 login: true
                 passwordSecret:
                   name: pitch-app-db
+              # DUCC owns only its workspace database. The support-duccs
+              # chart generates and retains this credential in databases.
+              - name: duccs_app
+                ensure: present
+                login: true
+                connectionLimit: 5
+                passwordSecret:
+                  name: duccs-app-db
               # food-tracker app (yurifrl/food-tracker; food-tracker Application)
               # login role: owns the `food_tracker` database. No membership in
               # `syscd` any more: it needed one only while it ran on syscd's
@@ -409,6 +417,10 @@ spec:
             - name: pitch
               ensure: present
               owner: pitch_app
+              databaseReclaimPolicy: retain
+            - name: duccs
+              ensure: present
+              owner: duccs_app
               databaseReclaimPolicy: retain
             # syscd Temporal persistence + SQL visibility (both owned by the
             # syscd_temporal role; schema is managed by the chart's schema jobs).
