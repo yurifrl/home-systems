@@ -3,6 +3,9 @@ kind: Cluster
 metadata:
   name: duccs-pg
   annotations:
+    # Retire the old writer after the verified transfer to pg-rw.databases.
+    # Keep this original volume offline for recovery. DUCC uses the shared database.
+    cnpg.io/hibernation: "on"
     argocd.argoproj.io/sync-options: Prune=confirm,Delete=confirm
 spec:
   instances: 1
