@@ -92,6 +92,13 @@ machine:
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
     node.longhorn.io/create-default-disk: "false"
+  # Soft taint (owner asked 2026-12-28 to run fewer things on the control
+  # plane): the scheduler prefers other nodes but can still place pods here when
+  # they are full. The throttled Intel Mac starved apiserver/etcd under the
+  # full workload load. Not NoSchedule: the workers lack the memory to take
+  # everything.
+  nodeTaints:
+    home-systems/prefer-workers: "true:PreferNoSchedule"
   registries:
     config:
       ghcr.io:
