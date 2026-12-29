@@ -39,12 +39,6 @@ spec:
       path: k8s/charts/support
       helm:
         valuesObject:
-          # Keep the existing volume through cutover. Remove this entry after
-          # both workloads are healthy on the shared database.
-          persistentVolumeClaims:
-            - name: folio-postgres
-              storageClassName: longhorn-single
-              storage: 5Gi
           externalSecrets:
             - name: folio-admin
               data:
