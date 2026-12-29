@@ -79,6 +79,9 @@ spec:
                   emptyDir:
                     medium: Memory
                     sizeLimit: 1Gi
+                - name: puller-scripts
+                  configMap:
+                    name: obsidian-vault-puller
               # The runtime only sees the one output folder. Prepare it as
               # the same user that owns the existing vault before the subPath mount.
               initContainers:
@@ -148,6 +151,37 @@ spec:
                       memory: 16Mi
                     limits:
                       memory: 32Mi
+                # Pulls the vault on the GitHub webhook, commits and pushes
+                # local edits every 5 min, then tells board-games. Scripts:
+                # k8s/charts/obsidian-sync/puller.yaml.
+                - name: vault-puller
+                  image: alpine/git:latest
+                  imagePullPolicy: IfNotPresent
+                  command: ["sh", "/scripts/run.sh"]
+                  ports:
+                    - name: puller
+                      containerPort: 8091
+                      protocol: TCP
+                  env:
+                    - name: NOTIFY_URLS
+                      value: http://board-games-worker.board-games.svc:8090/sync
+                    # Obsidian's REST API (through the socat sidecar): notify
+                    # only once it answers, so readers see the pulled files.
+                    - name: READY_URL
+                      value: http://127.0.0.1:27125/
+                    - name: GITHUB_TOKEN
+                      valueFrom:
+                        secretKeyRef: { name: obsidian, key: GITHUB_TOKEN }
+                  volumeMounts:
+                    - name: config
+                      mountPath: /config
+                    - name: puller-scripts
+                      mountPath: /scripts
+                      readOnly: true
+                  # The node is fully reserved: request no memory, the limit bounds it.
+                  resources:
+                    requests: { cpu: 5m, memory: "0" }
+                    limits: { memory: 256Mi }
                 # Pinned separately so worker releases do not restart the desktop.
                 - name: swt-writer
                   image: *swtImage
@@ -186,6 +220,10 @@ spec:
                   port: 27126
                   targetPort: swt-writer
                   protocol: TCP
+                - name: http-puller
+                  port: 8091
+                  targetPort: puller
+                  protocol: TCP
             # Keep the existing endpoint until Board Games has rolled over.
             - name: obsidian-rest
               selector: obsidian
@@ -197,6 +235,11 @@ spec:
                 app: obsidian
               policyTypes: [Ingress]
               ingress:
+                # The webhook Sensor (this namespace) asks the puller to sync.
+                - from:
+                    - podSelector: {}
+                  ports:
+                    - port: puller
                 # Keep the desktop and Istio ambient's encrypted HBONE tunnel available.
                 - ports:
                     - port: http
@@ -241,8 +284,8 @@ spec:
                 name: obsidian-repo-webhook-eventsource-svc
                 namespace: obsidian
                 port: 12000
-    # Vault git sync: WorkflowTemplate + CronWorkflow (and, once enabled, the
-    # argo-events webhook pipeline) that replaced the in-pod vault-sync sidecar.
+    # Vault sync: the puller sidecar's scripts, and the argo-events webhook
+    # pipeline that calls it on each push.
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: HEAD
       path: k8s/charts/obsidian-sync

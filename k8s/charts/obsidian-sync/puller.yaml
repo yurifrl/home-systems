@@ -1,0 +1,162 @@
+# Scripts of the vault puller sidecar (container in k8s/applications/obsidian.yaml).
+# Replaces the vault-sync CronWorkflow + WorkflowTemplate: a pod per sync took
+# 30-60s to start on the obsidian node, and runs hung in the Argo controller.
+# sync.sh and handle.sh are re-read on each use; a run.sh change needs a restart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: obsidian-vault-puller
+  namespace: obsidian
+data:
+  run.sh: |
+    #!/bin/sh
+    # Vault puller: a sidecar in the obsidian pod. Syncs the vault when the GitHub
+    # webhook asks (POST /pull, via the obsidian-vault-sync Sensor) and every
+    # SYNC_EVERY seconds, which also commits and pushes edits made in Obsidian.
+    # Then it tells whoever reads the vault (NOTIFY_URLS) that HEAD moved, once
+    # Obsidian answers on READY_URL; it retries until every listener accepted.
+    #
+    # This is the only thing that runs git on the vault besides the Obsidian plugin,
+    # so syncs never overlap.
+    export VAULT=${VAULT:-/config/vaults/Obsidian}
+    SCRIPTS=${SCRIPTS:-/scripts}
+    PORT=${PORT:-8091}
+    SYNC_EVERY=${SYNC_EVERY:-300}
+    export REQUEST=${REQUEST:-/tmp/requested}
+
+    log() { echo "$(date -u +%FT%TZ) $*"; }
+
+    # `sh handle.sh`: mounted ConfigMap files are not executable.
+    nc -lk -p "$PORT" -e sh "$SCRIPTS/handle.sh" &
+    server=$!
+    trap 'kill $server 2>/dev/null; exit 0' TERM INT
+
+    touch "$REQUEST" # sync on start
+    last=0
+    notified=
+    head=
+    retry=0
+    while kill -0 "$server" 2>/dev/null; do
+      if [ -f "$REQUEST" ] || [ $(($(date +%s) - last)) -ge "$SYNC_EVERY" ]; then
+        rm -f "$REQUEST" # first, so a request arriving mid-sync runs once more
+        log "sync start"
+        timeout 600 sh "$SCRIPTS/sync.sh" 2>&1 || log "sync failed"
+        last=$(date +%s)
+        head=$(git -C "$VAULT" rev-parse HEAD 2>/dev/null)
+        log "sync done at $head"
+        retry=0
+      fi
+      if [ -n "$head" ] && [ "$head" != "$notified" ] && [ "$(date +%s)" -ge "$retry" ]; then
+        retry=$(($(date +%s) + 15))
+        if [ -z "$READY_URL" ] || wget -q -T 5 -O /dev/null "$READY_URL" 2>/dev/null; then
+          sleep "${SETTLE:-3}" # let Obsidian index the pulled files first
+          ok=1
+          for url in $NOTIFY_URLS; do
+            if wget -q -T 10 -O /dev/null --post-data "{\"vaultHead\":\"$head\"}" "$url"; then
+              log "notified $url"
+            else
+              log "notify failed $url, retrying"
+              ok=
+            fi
+          done
+          [ -n "$ok" ] && notified=$head
+        fi
+      fi
+      sleep 1
+    done
+    log "listener on :$PORT exited"
+    exit 1
+  handle.sh: |
+    #!/bin/sh
+    # One HTTP request on stdin, the response on stdout. POST /pull asks for a sync.
+    IFS= read -r line
+    length=0
+    while IFS= read -r header; do
+      header=$(printf '%s' "$header" | tr -d '\r')
+      [ -z "$header" ] && break
+      case "$header" in
+        [Cc]ontent-[Ll]ength:*) length=$(printf '%s' "${header#*:}" | tr -cd '0-9') ;;
+      esac
+    done
+    # Drain the body: closing with unread data resets the caller's connection.
+    [ "${length:-0}" -gt 0 ] && dd bs=1 count="$length" >/dev/null 2>&1
+    case "$line" in
+      "POST /pull "*)
+        touch "$REQUEST"
+        echo "$(date -u +%FT%TZ) pull requested" >>/proc/1/fd/1 2>/dev/null
+        status="202 Accepted" ;;
+      *) status="404 Not Found" ;;
+    esac
+    printf 'HTTP/1.1 %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "$status"
+  sync.sh: |
+    set -e
+    VAULT=${VAULT:-/config/vaults/Obsidian}
+    git config --global --add safe.directory "$VAULT"
+    # Identity must live in repo config, not per-command -c flags:
+    # `pull --rebase` internally re-commits replayed history and
+    # ignores -c, which killed rebases with "Committer identity
+    # unknown" (live 2026-09-06 15:05Z).
+    git config --global user.name "obsidian-sync"
+    git config --global user.email "obsidian-sync@local"
+    if [ ! -d "$VAULT/.git" ]; then
+      mkdir -p "$VAULT"
+      git clone "https://oauth2:${GITHUB_TOKEN}@github.com/yurifrl/Obsidian.git" "$VAULT"
+      exit 0
+    fi
+    # The obsidian-git plugin (which also drives git in this tree)
+    # or a killed run can leave a stale index.lock wedging every
+    # future run. Remove it only when older than 15 min: a live git
+    # operation never holds the lock that long.
+    LOCK="$VAULT/.git/index.lock"
+    if [ -f "$LOCK" ] && [ -z "$(find "$LOCK" -mmin -15)" ]; then
+      echo "removing stale git lock: $LOCK"
+      rm -f "$LOCK"
+    fi
+    # A fetch killed mid-transfer leaves its partial pack behind as
+    # objects/pack/tmp_pack_*, and nothing ever removes it. 680 of
+    # them (35G, 2026-11-14..18) filled the 40Gi volume while the
+    # vault itself is ~1G, after which every run died on "Out of
+    # diskspace" writing index.lock. No fetch of ours runs longer
+    # than the 5-min cron, so anything older than an hour is dead.
+    find "$VAULT/.git/objects/pack" -name 'tmp_pack_*' -mmin +60 -delete
+    # A killed pull --rebase (or the plugin, which leaves
+    # conflict-files-obsidian-git.md when ITS rebase dies) leaves
+    # .git/rebase-merge behind; every later rebase then aborts with
+    # "already a rebase-merge directory". Only run.sh starts
+    # this script, one at a time, so no rebase of OURS is alive now,
+    # so recover anything older than ~1 min. `rebase --abort`
+    # restores the pre-rebase tip (local auto-commits survive); rm
+    # only if git no longer recognizes the leftover.
+    for D in rebase-merge rebase-apply; do
+      R="$VAULT/.git/$D"
+      if [ -d "$R" ] && [ -n "$(find "$R" -mmin +1)" ]; then
+        echo "recovering stale rebase state: $R"
+        git -C "$VAULT" rebase --abort >/dev/null 2>&1 || rm -fr "$R"
+      fi
+    done
+    # Commit local edits FIRST, then rebase onto the remote. The old
+    # pull-first order failed permanently once untracked local files
+    # collided with incoming changes (--autostash only covers tracked
+    # files), leaving the vault drifted for weeks.
+    git -C "$VAULT" add -A
+    if ! git -C "$VAULT" diff --cached --quiet; then
+      git -C "$VAULT" \
+        -c user.name=obsidian-sync \
+        -c user.email=obsidian-sync@local \
+        commit -m "auto: $(date -Iseconds)"
+    fi
+    # The tree can be left in detached HEAD (manual checkout, plugin
+    # behavior). pull/push both fail forever there, so reattach: point
+    # main at the current tip (keeping any auto-commits made while
+    # detached) and replay them onto origin/main.
+    BRANCH=$(git -C "$VAULT" rev-parse --abbrev-ref HEAD)
+    if [ "$BRANCH" = "HEAD" ]; then
+      echo "detached HEAD detected; reattaching to origin/main"
+      git -C "$VAULT" checkout -B main
+      git -C "$VAULT" rebase -X theirs origin/main
+    fi
+    # -X theirs: on conflict favor the replayed LOCAL commits (the
+    # PVC is the working truth; origin is the backup). Without this
+    # a single conflicting edit wedged the sync forever.
+    git -C "$VAULT" pull --rebase -X theirs --autostash
+    git -C "$VAULT" push

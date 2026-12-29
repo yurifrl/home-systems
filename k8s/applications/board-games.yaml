@@ -39,6 +39,10 @@ spec:
           # fallback if events stop.
           worker:
             intervalSeconds: 3600
+            # The obsidian vault puller calls the worker itself; the
+            # vault-sync Workflows the chart watched no longer exist.
+            workflow:
+              watchVaultSync: false
           # Overrides the rpi01 pin in the private values. rpi01 is offsite and
           # could not hold the volume (replica on tp4): the site was 503 on
           # 2026-12-29. macarm01 has the free memory; tp1 and tp4 are full.
