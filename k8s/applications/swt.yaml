@@ -31,11 +31,10 @@ spec:
           secretName: swt
           claimName: swt
           obsidian:
-            url: http://obsidian.obsidian.svc:27124
+            # Notes are committed straight to the vault repository.
+            githubRepo: yurifrl/Obsidian
+            githubSecret: swt-vault
             folder: _Meta/Raw/Transcriptions/Soundcore
-            # Set a writer URL to use the folder-only sidecar instead of the plugin.
-            writerURL: ""
-            writerSecret: swt-writer
 
           transcription:
             backend: local     # local or openrouter. Local never falls back to the cloud.
@@ -88,7 +87,12 @@ spec:
                 - secretKey: OPENROUTER_API_KEY
                   key: swt
                   property: OPENROUTER_API_KEY
-                # Reuse only the existing vault API key.
-                - secretKey: OBSIDIAN_API_KEY
-                  key: board-games
-                  property: OBSIDIAN_API_KEY
+            # Vault repository token, from the same 1Password item Obsidian uses.
+            - name: swt-vault
+              refreshInterval: 5m
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+              data:
+                - secretKey: GITHUB_TOKEN
+                  key: obsidian
+                  property: GITHUB_TOKEN

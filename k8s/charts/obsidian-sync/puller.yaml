@@ -10,11 +10,11 @@ metadata:
 data:
   run.sh: |
     #!/bin/sh
-    # Vault puller: a sidecar in the obsidian pod. Syncs the vault when the GitHub
-    # webhook asks (POST /pull, via the obsidian-vault-sync Sensor) and every
-    # SYNC_EVERY seconds, which also commits and pushes edits made in Obsidian.
-    # Then it tells whoever reads the vault (NOTIFY_URLS) that HEAD moved, once
-    # Obsidian answers on READY_URL; it retries until every listener accepted.
+    # Vault puller: a sidecar that keeps this Obsidian's copy of the vault current.
+    # It syncs when the GitHub webhook asks (POST /pull, via the
+    # obsidian-vault-sync Sensor) and every SYNC_EVERY seconds, which also commits
+    # and pushes edits made in Obsidian. Nothing reads the vault from this pod:
+    # other apps use the repository directly.
     #
     # This is the only thing that runs git on the vault besides the Obsidian plugin,
     # so syncs never overlap.
@@ -33,34 +33,13 @@ data:
 
     touch "$REQUEST" # sync on start
     last=0
-    notified=
-    head=
-    retry=0
     while kill -0 "$server" 2>/dev/null; do
       if [ -f "$REQUEST" ] || [ $(($(date +%s) - last)) -ge "$SYNC_EVERY" ]; then
         rm -f "$REQUEST" # first, so a request arriving mid-sync runs once more
         log "sync start"
         timeout 600 sh "$SCRIPTS/sync.sh" 2>&1 || log "sync failed"
         last=$(date +%s)
-        head=$(git -C "$VAULT" rev-parse HEAD 2>/dev/null)
-        log "sync done at $head"
-        retry=0
-      fi
-      if [ -n "$head" ] && [ "$head" != "$notified" ] && [ "$(date +%s)" -ge "$retry" ]; then
-        retry=$(($(date +%s) + 15))
-        if [ -z "$READY_URL" ] || wget -q -T 5 -O /dev/null "$READY_URL" 2>/dev/null; then
-          sleep "${SETTLE:-3}" # let Obsidian index the pulled files first
-          ok=1
-          for url in $NOTIFY_URLS; do
-            if wget -q -T 10 -O /dev/null --post-data "{\"vaultHead\":\"$head\"}" "$url"; then
-              log "notified $url"
-            else
-              log "notify failed $url, retrying"
-              ok=
-            fi
-          done
-          [ -n "$ok" ] && notified=$head
-        fi
+        log "sync done at $(git -C "$VAULT" rev-parse HEAD 2>/dev/null)"
       fi
       sleep 1
     done

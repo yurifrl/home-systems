@@ -24,7 +24,6 @@ spec:
     - repoURL: git@github.com:yurifrl/home-systems-values.git
       targetRevision: HEAD
       ref: values
-    # The board-games chart supplies the cluster-local Obsidian API URL.
     - repoURL: https://github.com/yurifrl/board-games.git
       targetRevision: HEAD
       path: chart
@@ -35,14 +34,10 @@ spec:
         valuesObject:
           # The catalog lives in the shared Postgres (database board_games).
           databaseSecretName: board-games-db
-          # The sensor starts a sync after every vault sync; polling is only the
-          # fallback if events stop.
-          worker:
-            intervalSeconds: 3600
-            # The obsidian vault puller calls the worker itself; the
-            # vault-sync Workflows the chart watched no longer exist.
-            workflow:
-              watchVaultSync: false
+          # The notes are read from GitHub; no Obsidian app is involved. A push
+          # reaches the worker through the obsidian-vault-sync Sensor.
+          obsidian:
+            repo: yurifrl/Obsidian
           # Overrides the rpi01 pin in the private values. rpi01 is offsite and
           # could not hold the volume (replica on tp4): the site was 503 on
           # 2026-12-29. macarm01 has the free memory; tp1 and tp4 are full.
@@ -56,6 +51,12 @@ spec:
         valuesObject:
           externalSecrets:
             - name: board-games
+            # Vault repository token, from the same 1Password item Obsidian uses.
+            - name: board-games-vault
+              data:
+                - secretKey: GITHUB_TOKEN
+                  key: obsidian
+                  property: GITHUB_TOKEN
             # DATABASE_URL of the catalog database, from the `board-games-db`
             # 1Password item's password.
             - name: board-games-db

@@ -1,4 +1,5 @@
-# On a push to the Obsidian repo, ask the vault puller sidecar to sync.
+# On a push to the Obsidian repo, tell board-games to publish it (it reads GitHub
+# directly) and ask the puller sidecar to update Obsidian's own copy.
 apiVersion: argoproj.io/v1alpha1
 kind: Sensor
 metadata:
@@ -14,6 +15,16 @@ spec:
       eventSourceName: obsidian-repo-webhook
       eventName: obsidian
   triggers:
+    - template:
+        name: publish-board-games
+        http:
+          url: http://board-games-worker.board-games.svc:8090/sync
+          method: POST
+          payload:
+            - src:
+                dependencyName: obsidian-push
+                dataKey: body.after
+              dest: vaultHead
     - template:
         name: pull
         http:

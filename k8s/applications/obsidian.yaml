@@ -151,8 +151,8 @@ spec:
                       memory: 16Mi
                     limits:
                       memory: 32Mi
-                # Pulls the vault on the GitHub webhook, commits and pushes
-                # local edits every 5 min, then tells board-games. Scripts:
+                # Pulls the vault on the GitHub webhook, and commits and pushes
+                # local edits every 5 min. Scripts:
                 # k8s/charts/obsidian-sync/puller.yaml.
                 - name: vault-puller
                   image: alpine/git:latest
@@ -163,12 +163,6 @@ spec:
                       containerPort: 8091
                       protocol: TCP
                   env:
-                    - name: NOTIFY_URLS
-                      value: http://board-games-worker.board-games.svc:8090/sync
-                    # Obsidian's REST API (through the socat sidecar): notify
-                    # only once it answers, so readers see the pulled files.
-                    - name: READY_URL
-                      value: http://127.0.0.1:27125/
                     - name: GITHUB_TOKEN
                       valueFrom:
                         secretKeyRef: { name: obsidian, key: GITHUB_TOKEN }
@@ -284,8 +278,8 @@ spec:
                 name: obsidian-repo-webhook-eventsource-svc
                 namespace: obsidian
                 port: 12000
-    # Vault sync: the puller sidecar's scripts, and the argo-events webhook
-    # pipeline that calls it on each push.
+    # Vault sync: the argo-events webhook pipeline that tells board-games and the
+    # puller sidecar about each push, and the sidecar's scripts.
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: HEAD
       path: k8s/charts/obsidian-sync
