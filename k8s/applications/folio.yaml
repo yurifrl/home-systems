@@ -33,15 +33,18 @@ spec:
           adminOrigin: https://folio.syscd.space
           adminSecret: folio-admin
           googleSecret: folio-admin
-          postgres:
-            enabled: true
-            existingSecret: true
-            storageClass: longhorn-single
+          databaseSecret: folio-shared-db
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: main
       path: k8s/charts/support
       helm:
         valuesObject:
+          # Keep the existing volume through cutover. Remove this entry after
+          # both workloads are healthy on the shared database.
+          persistentVolumeClaims:
+            - name: folio-postgres
+              storageClassName: longhorn-single
+              storage: 5Gi
           externalSecrets:
             - name: folio-admin
               data:
@@ -80,15 +83,6 @@ spec:
                 - secretKey: password
                   key: meeting-bot
                   property: DB_PASSWORD
-            - name: folio-db
-              data:
-                - secretKey: password
-                  key: meeting-bot
-                  property: DB_PASSWORD
-              template:
-                data:
-                  password: "{{ .password }}"
-                  url: "postgres://studio:{{ .password | urlquery }}@folio-postgres:5432/studio"
           virtualServices:
             - name: folio
               hosts: [folio.syscd.space]
