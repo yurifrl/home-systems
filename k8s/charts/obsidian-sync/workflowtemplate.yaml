@@ -36,6 +36,21 @@ spec:
                   value: "{{steps.git-sync.outputs.parameters.changed}}"
 
     - name: git-sync
+      # The pod must share the obsidian pod's node (RWO vault volume), and that
+      # node can be fully reserved: on 2026-12-29 tp1 had 14Mi unrequested and
+      # every sync sat Unschedulable. A short, retried job reserves no memory;
+      # the limit still bounds it.
+      podSpecPatch: |
+        containers:
+          - name: wait
+            resources:
+              requests:
+                memory: "0"
+        initContainers:
+          - name: init
+            resources:
+              requests:
+                memory: "0"
       outputs:
         parameters:
           - name: changed
@@ -66,7 +81,7 @@ spec:
         resources:
           requests:
             cpu: 10m
-            memory: 32Mi
+            memory: "0"
           limits:
             memory: 256Mi
         command: ["sh", "-c"]
