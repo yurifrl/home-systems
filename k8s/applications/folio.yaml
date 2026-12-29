@@ -60,6 +60,26 @@ spec:
                 - secretKey: OPENROUTER_API_KEY
                   key: meeting-bot
                   property: OPENROUTER_API_KEY
+            - name: folio-app-db-roles
+              namespace: databases
+              targetName: folio-app-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: folio_app
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: meeting-bot
+                  property: DB_PASSWORD
+            - name: folio-shared-db
+              template:
+                data:
+                  url: "postgres://folio_app:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/folio"
+              data:
+                - secretKey: password
+                  key: meeting-bot
+                  property: DB_PASSWORD
             - name: folio-db
               data:
                 - secretKey: password
