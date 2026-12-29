@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "_type": "issue",
+  "id": "tk-h6i",
+  "title": "Preserve PostgreSQL and VictoriaMetrics fallback alerts across a watchdog node outage",
+  "description": "During tk-vhz on 2026-12-28, vmsingle and the only victoriametrics-watchdog pod shared macintel01. The node became unreachable. Alertmanager on dell01 last received VictoriaMetrics and PostgreSQL alerts at 14:14:54–14:15:08 UTC. After their three-minute lifetime, Alertmanager reported none at 14:18:28 and 14:18:51 UTC. A live VictoriaMetrics query still returned HTTP 503 at 14:18:50 and vmagent was discarding samples. An expired fallback can look like recovery. Alert configuration belongs in the home-systems Helm chart via GitOps.",
+  "status": "open",
+  "priority": 1,
+  "issue_type": "bug",
+  "owner": null,
+  "assignee": null,
+  "created_by": "yuri",
+  "created_at": "2026-12-28T14:19:21.655Z",
+  "updated_at": "2026-12-28T14:22:06.790Z",
+  "started_at": null,
+  "closed_at": null,
+  "due_at": null,
+  "defer_until": null,
+  "parent": null,
+  "sprint": null,
+  "labels": [],
+  "notes": "Evidence ev-776b18. The pg rules, watchdog script and routing matched the home-systems Helm output at 6a892817 and all 10 tests passed. The three alerts expired while vmsingle still returned 503. vmagent also reported a failed kube-state-metrics scrape at 14:20 UTC. Account for missing readiness observations without treating them as healthy or asserting a database outage.",
+  "design": null,
+  "acceptance_criteria": "Demonstrate that losing one watchdog node while the database or metrics remains unavailable cannot silently resolve the outage. Check duplicate and false recovery behavior in isolation. Verify GitOps ownership and real Alertmanager routing without inducing a production outage.",
+  "estimated_minutes": null,
+  "spec_id": null,
+  "external_ref": null,
+  "branch": null,
+  "metadata": {},
+  "attachments": [
+    {
+      "kind": "evidence",
+      "id": "ev-776b18",
+      "name": "victoriametrics-2026-12-28.md",
+      "mime": "text/markdown",
+      "size": 4680,
+      "sha256": "446b8a7e87db50826dc529e657b1435961694168927bc800afc7b4a7d0e7fd99",
+      "metadata": {
+        "evidence_kind": "before"
+      }
+    }
+  ],
+  "dependencies": [],
+  "dependency_count": 0,
+  "dependent_count": 0,
+  "comments": [],
+  "comment_count": 0
+}

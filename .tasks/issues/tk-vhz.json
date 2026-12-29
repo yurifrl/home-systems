@@ -4,14 +4,14 @@
   "id": "tk-vhz",
   "title": "Restore VictoriaMetrics storage on the monitoring cluster and verify VMAlert evaluations",
   "description": "2026-12-28 vmsingle-vmks on macintel01 repeatedly Pending with FailedMount exit 32 on its Longhorn data volume. VMAlert returns connection refused on port 8428. The independent PostgreSQL fallback is working, confirmed with critical and warning notifications in tk-xy7. Coordinate storage work with the current operator. Verify query health and the handoff to PostgresClusterDown and PostgresInstanceDown without inducing an outage.",
-  "status": "open",
+  "status": "ready-to-review",
   "priority": 1,
   "issue_type": "bug",
   "owner": null,
   "assignee": null,
   "created_by": "yuri",
   "created_at": "2026-12-28T13:05:33.849Z",
-  "updated_at": "2026-12-28T13:05:33.849Z",
+  "updated_at": "2026-12-28T22:36:40.475Z",
   "started_at": null,
   "closed_at": null,
   "due_at": null,
@@ -19,15 +19,96 @@
   "parent": null,
   "sprint": null,
   "labels": [],
-  "notes": null,
+  "notes": "Read-only investigation 2026-12-28, evidence ev-061f2a. The only usable Longhorn replica on rpi01 repeatedly missed its 8 s I/O deadline as tp4 rebuilt. At 13:43 UTC the ext4 journal aborted and the virtual volume remounted read-only. Kubernetes then lost controller leadership, the replacement pod could not mount, and macintel01 stopped responding. Queries returned 503. Preserve the last copy and coordinate with the active operator. Recovery remains open. Related monitoring gap tk-h6i.\n2026-12-28 22:18 UTC. User explicitly requested a fresh VictoriaMetrics data store. Verified PV pvc-ebe844dd-0c61-4222-8476-d0daf5bbe8f3 is bound only to monitoring/vmsingle-vmks with Delete reclaim policy. VMAgent uses a private emptyDir with 1,073,732,727 pending bytes and only this backend. Baseline 36 of 36 VMAlert rules in error. Scope excludes Alertmanager data, Grafana, the control plane, backups and PostgreSQL.\nlanded outside tk close at 98ce469 (branch tk/tk-vhz merged into main by hand)\nArgo CD pruned only VMSingle/monitoring/vmks and VMAgent/monitoring/vmks in home-systems@98ce4690. At 22:24:28 UTC the old CRs, pods, PVC, PV, Longhorn volume, engines and replicas were absent. Pushed da91a503 to bring up a new store and queue with the original Helm configuration. The pinned Helm chart rendered 58 → 56 → 58 resources, with no changes to any other resource.\nVMSingle opened its new storage at 22:26:14 UTC with 0 rows, 0 bytes. Argo CD Synced/Healthy at da91a503. Public query HTTP 200, 190 live up metrics, over 2.9 million rows, queue empty with no post-reset drops. All 36 VMAlert rules healthy. PostgresClusterDown is inactive with pg-2 serving pg-rw. PostgresInstanceDown is pending for pg-1 and pg-3. The Longhorn offsite replica timed out again. Storage capacity and replication are tracked separately as tk-7sf.\n19:32 BRT. Verified production query HTTP 200 with 190 up series. 5,141,240 rows added to the new store. Empty pre-reset interval, pending and dropped bytes 0. All 36 VMAlert rules healthy. Alertmanager shows PostgresInstanceDown warnings for pg-1 and pg-3 routed to monitoring-alertmanager-config-discord and PostgresClusterDown inactive. Ten chart tests passed. Longhorn replica issue persists on tk-7sf.",
   "design": null,
   "acceptance_criteria": null,
   "estimated_minutes": null,
   "spec_id": null,
   "external_ref": null,
-  "branch": null,
-  "metadata": {},
-  "attachments": [],
+  "branch": "tk/tk-vhz",
+  "metadata": {
+    "worktree": "/Users/yuri/Workdir/Yuri/home-systems/.worktrees/home-systems-tk-vhz",
+    "changeset": {
+      "base": "123b44afbc059fa6d0a28f6878e4531c75532956",
+      "baseBranch": "main"
+    },
+    "landedOutside": {
+      "commit": "98ce469027bbc3d104884d85369e18fdd645c700",
+      "branchHead": "98ce469027bbc3d104884d85369e18fdd645c700",
+      "baseBranch": "main",
+      "at": "2026-12-28T22:23:40.527Z"
+    },
+    "agent_session": "01a2b28f-0126-78a2-86c0-7b5d5b1168e7",
+    "finished_at": "2026-12-28T22:33:20.584Z",
+    "agent_harness": "codex",
+    "report": {
+      "changes": {
+        "commits": 2,
+        "files": 0,
+        "additions": 0,
+        "deletions": 0
+      },
+      "head": "da91a50391038a6293795de8e6ca8182d33b99f7",
+      "at": "2026-12-28T22:33:20.584Z"
+    }
+  },
+  "attachments": [
+    {
+      "kind": "evidence",
+      "id": "ev-061f2a",
+      "name": "victoriametrics-2026-12-28.md",
+      "mime": "text/markdown",
+      "size": 4680,
+      "sha256": "446b8a7e87db50826dc529e657b1435961694168927bc800afc7b4a7d0e7fd99",
+      "metadata": {
+        "evidence_kind": "before"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-e47f56",
+      "name": "cleared.jsonl",
+      "mime": "application/octet-stream",
+      "size": 125,
+      "sha256": "94d678e4a0c0e23c282c3fc04d0948e8968b0948aa09cccc9cf27cc807608756",
+      "metadata": {
+        "evidence_kind": "after"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-7dd6bd",
+      "name": "verify-summary.txt",
+      "mime": "text/plain",
+      "size": 3938,
+      "sha256": "f328965254cde14da266d199573b50accea2b98b69a6cc002d6be60850b7c524",
+      "metadata": {
+        "evidence_kind": "after"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-96dae1",
+      "name": "fresh-store-verified.log",
+      "mime": "application/octet-stream",
+      "size": 2484,
+      "sha256": "a0e5d7717c9a2e85b57a4fcb59bf0de48ac338362c1e0d54fee1c3a36c1b6e97",
+      "metadata": {
+        "evidence_kind": "after"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-4b92ba",
+      "name": "victoriametrics-reset-2026-12-28.md",
+      "mime": "text/markdown",
+      "size": 3001,
+      "sha256": "13375b3b4e625a835f86d044d44c9b87f4944174ccd8856c8d3a9b73ef2342df",
+      "metadata": {
+        "evidence_kind": "after"
+      }
+    }
+  ],
   "dependencies": [],
   "dependency_count": 0,
   "dependent_count": 0,

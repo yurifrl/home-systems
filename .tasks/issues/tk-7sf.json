@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "_type": "issue",
+  "id": "tk-7sf",
+  "title": "Restore a reliable second Longhorn replica for VictoriaMetrics after the clean reset",
+  "description": "The 2026-12-28 tk-vhz reset recreated only VMSingle and vmagent. The replacement volume on macarm01 is healthy for queries on tp4, while the rpi01 copy missed the 8 s I/O deadline at 22:26:06, 22:27:00 and 22:28:11 UTC. At 22:28:56 UTC tp1 had 12.85 GiB of scheduling room for a 20 GiB replica at 100% over-provisioning, macarm01 was disabled for new replicas, and no other local storage node except tp4 could fit it. Preserve the new data. Investigate remote storage and make safe capacity available for a second failure domain through home-systems GitOps. Shared storage changes are outside the reset scope.",
+  "status": "open",
+  "priority": 1,
+  "issue_type": "bug",
+  "owner": null,
+  "assignee": null,
+  "created_by": "yuri",
+  "created_at": "2026-12-28T22:29:24.049Z",
+  "updated_at": "2026-12-28T22:36:40.065Z",
+  "started_at": null,
+  "closed_at": null,
+  "due_at": null,
+  "defer_until": null,
+  "parent": null,
+  "sprint": null,
+  "labels": [],
+  "notes": "The existing 100% provisioning ceiling leaves tp1 with 12.85 GiB of uncommitted capacity. A second local 20 GiB replica needs at least 7.15 GiB more schedulable space on that disk or another eligible node. The tp4 copy is live. Keep the existing data. See evidence:ev-d7cf0f and evidence:ev-ee84e7.\nAt 22:36:14 UTC the monitored rebuild reached 14% before another eight-second I/O timeout. rpi01 failed again, tp4 remained RW. As of 22:36:25, Argo CD is Synced and Healthy, 7,916,409 rows added, backlog 0, dropped bytes 0 and 36/36 VMAlert rules healthy.",
+  "design": null,
+  "acceptance_criteria": "Confirm two sustained RW replicas on distinct storage nodes, a healthy Longhorn volume, continued query success and no vmagent data loss. Do not delete the new volume or induce an outage.",
+  "estimated_minutes": null,
+  "spec_id": null,
+  "external_ref": null,
+  "branch": null,
+  "metadata": {},
+  "attachments": [
+    {
+      "kind": "evidence",
+      "id": "ev-ee84e7",
+      "name": "new-lh-evidence.log",
+      "mime": "application/octet-stream",
+      "size": 1407,
+      "sha256": "8511771769e75b13249e9a55843fdb5450c98dc4138a82df863b178b6427703d",
+      "metadata": {
+        "evidence_kind": "before"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-d7cf0f",
+      "name": "eligible.log",
+      "mime": "application/octet-stream",
+      "size": 1239,
+      "sha256": "8b15ac911fa3ab4614e7684d54af4b8b97d8aeee6c87381cbeb4f0bcfee6bdcd",
+      "metadata": {
+        "evidence_kind": "before"
+      }
+    },
+    {
+      "kind": "evidence",
+      "id": "ev-7ab8dd",
+      "name": "replica-outcome.log",
+      "mime": "application/octet-stream",
+      "size": 2585,
+      "sha256": "5965cd82db3fab6f8c14f1b1c8780cdcebb71c2cbf826696f70bc043768097d6",
+      "metadata": {
+        "evidence_kind": "before"
+      }
+    }
+  ],
+  "dependencies": [],
+  "dependency_count": 0,
+  "dependent_count": 0,
+  "comments": [],
+  "comment_count": 0
+}
