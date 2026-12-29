@@ -12,7 +12,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
-  entrypoint: main
+  entrypoint: git-sync
   # `mutexes`: Argo 4 dropped the singular `mutex` and silently ignores it, so
   # a webhook run and a cron run raced on the same working tree.
   synchronization:
@@ -21,22 +21,6 @@ spec:
   ttlStrategy:
     secondsAfterCompletion: 3600
   templates:
-    # Run the git sync, then record the list of changed files as an annotation
-    # on this Workflow. Downstream consumers (e.g. board-games) watch these
-    # annotations and decide for themselves whether a change concerns them —
-    # this template stays generic and knows nothing about them.
-# NOTE: cluster object is synced by ArgoCD; manual kubectl edits will drift.
-    - name: main
-      steps:
-        - - name: git-sync
-            template: git-sync
-        - - name: mark
-            template: mark
-            arguments:
-              parameters:
-                - name: changed
-                  value: "{{steps.git-sync.outputs.parameters.changed}}"
-
     - name: git-sync
       # The pod must share the obsidian pod's node (RWO vault volume), and that
       # node can be fully reserved: on 2026-12-29 tp1 had 14Mi unrequested and
@@ -53,11 +37,6 @@ spec:
             resources:
               requests:
                 memory: "0"
-      outputs:
-        parameters:
-          - name: changed
-            valueFrom:
-              path: /tmp/changed
       affinity:
         podAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -101,8 +80,6 @@ spec:
             if [ ! -d "$VAULT/.git" ]; then
               mkdir -p "$VAULT"
               git clone "https://oauth2:${GITHUB_TOKEN}@github.com/yurifrl/Obsidian.git" "$VAULT"
-              # Fresh clone: report every tracked file as "changed".
-              git -C "$VAULT" -c core.quotePath=false ls-files | tr '\n' ';' > /tmp/changed
               exit 0
             fi
             # The obsidian-git plugin (which also drives git in this tree)
@@ -140,7 +117,6 @@ spec:
             # pull-first order failed permanently once untracked local files
             # collided with incoming changes (--autostash only covers tracked
             # files), leaving the vault drifted for weeks.
-            BEFORE=$(git -C "$VAULT" rev-parse HEAD)
             git -C "$VAULT" add -A
             if ! git -C "$VAULT" diff --cached --quiet; then
               git -C "$VAULT" \
@@ -163,21 +139,3 @@ spec:
             # a single conflicting edit wedged the sync forever.
             git -C "$VAULT" pull --rebase -X theirs --autostash
             git -C "$VAULT" push
-            AFTER=$(git -C "$VAULT" rev-parse HEAD)
-            CHANGED=$(git -C "$VAULT" -c core.quotePath=false diff --name-only "$BEFORE" "$AFTER")
-            printf '%s' "$(echo "$CHANGED" | tr '\n' ';')" > /tmp/changed
-
-    - name: mark
-      inputs:
-        parameters:
-          - name: changed
-      resource:
-        action: patch
-        mergeStrategy: merge
-        manifest: |
-          apiVersion: argoproj.io/v1alpha1
-          kind: Workflow
-          metadata:
-            name: "{{workflow.name}}"
-            annotations:
-              changed-files: "{{inputs.parameters.changed}}"

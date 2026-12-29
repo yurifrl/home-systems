@@ -17,8 +17,10 @@ spec:
   triggers:
     - template:
         name: submit-sync
-        argoWorkflow:
-          operation: submit
+        # `k8s` creates the Workflow directly; the argoWorkflow trigger shells
+        # out to the argo CLI, which took 19s here.
+        k8s:
+          operation: create
           source:
             resource:
               apiVersion: argoproj.io/v1alpha1
