@@ -136,6 +136,31 @@ spec:
             # initdb.postInitSQL below so grants resolve at bootstrap; this block
             # then makes them LOGIN and sets the password from the secret.
             roles:
+              - name: substrate_owner
+                ensure: present
+                login: false
+              - name: substrate_readwrite
+                ensure: present
+                login: false
+              - name: ax
+                ensure: present
+                login: true
+                passwordSecret:
+                  name: ax-db
+              - name: substrate_owner_user
+                ensure: present
+                login: true
+                inherit: false
+                inRoles: [substrate_owner]
+                passwordSecret:
+                  name: ate-owner-db
+              - name: substrate_readwrite_user
+                ensure: present
+                login: true
+                inherit: false
+                inRoles: [substrate_readwrite]
+                passwordSecret:
+                  name: ate-readwrite-db
               - name: supabase_admin
                 ensure: present
                 login: true
@@ -399,6 +424,14 @@ spec:
           # single instance.
           # ---------------------------------------------------------------------
           databases:
+            - name: ax
+              ensure: present
+              owner: ax
+              databaseReclaimPolicy: retain
+            - name: atepg
+              ensure: present
+              owner: substrate_owner
+              databaseReclaimPolicy: retain
             - name: litellm
               ensure: present
               owner: litellm
@@ -527,3 +560,55 @@ spec:
       helm:
         valueFiles:
           - $values/postgres/support-values.yaml
+        valuesObject:
+          externalSecrets:
+            - name: ax-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: ax
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: ax-db
+                  property: password
+            - name: ate-owner-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: substrate_owner_user
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: ate-owner-db
+                  property: password
+            - name: ate-readwrite-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: substrate_readwrite_user
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: ate-readwrite-db
+                  property: password
+            - name: ax-shared-postgres
+              namespace: ax-system
+              data:
+                - secretKey: password
+                  key: ax-db
+                  property: password
+            - name: ate-shared-postgres
+              namespace: ate-system
+              template:
+                data:
+                  ATE_API_POSTGRES_SCHEMA: substrate
+                  ATE_API_POSTGRES_OWNER_CONNECTION_STRING: "postgresql://substrate_owner_user:{{ .owner | urlquery }}@pg-rw.databases.svc.cluster.local:5432/atepg?sslmode=require"
+                  ATE_API_POSTGRES_READ_WRITE_CONNECTION_STRING: "postgresql://substrate_readwrite_user:{{ .reader | urlquery }}@pg-rw.databases.svc.cluster.local:5432/atepg?sslmode=require"
+              data:
+                - secretKey: owner
+                  key: ate-owner-db
+                  property: password
+                - secretKey: reader
+                  key: ate-readwrite-db
+                  property: password
