@@ -13,9 +13,11 @@ metadata:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   entrypoint: main
+  # `mutexes`: Argo 4 dropped the singular `mutex` and silently ignores it, so
+  # a webhook run and a cron run raced on the same working tree.
   synchronization:
-    mutex:
-      name: obsidian-vault-sync
+    mutexes:
+      - name: obsidian-vault-sync
   ttlStrategy:
     secondsAfterCompletion: 3600
   templates:
