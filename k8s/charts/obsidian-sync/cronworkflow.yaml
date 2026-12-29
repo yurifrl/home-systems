@@ -1,6 +1,8 @@
 # Recurrent sync: catches vault edits made inside the Obsidian web app
-# (commit + push) and pulls remote changes on a timer. `Forbid` + the
-# WorkflowTemplate mutex guarantee only one sync runs at a time.
+# (commit + push) and pulls remote changes on a timer. `Replace` + the
+# WorkflowTemplate mutex guarantee only one sync runs at a time. `Replace`,
+# not `Forbid`: a run the controller never closed (2026-12-27, 44h) otherwise
+# blocks every later sync.
 apiVersion: argoproj.io/v1alpha1
 kind: CronWorkflow
 metadata:
@@ -11,7 +13,7 @@ metadata:
 spec:
   schedules:
     - "*/5 * * * *"
-  concurrencyPolicy: Forbid
+  concurrencyPolicy: Replace
   startingDeadlineSeconds: 60
   workflowSpec:
     workflowTemplateRef:

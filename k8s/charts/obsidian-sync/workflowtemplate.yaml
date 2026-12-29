@@ -147,6 +147,7 @@ spec:
             git -C "$VAULT" pull --rebase -X theirs --autostash
             git -C "$VAULT" push
             AFTER=$(git -C "$VAULT" rev-parse HEAD)
+            CHANGED=$(git -C "$VAULT" -c core.quotePath=false diff --name-only "$BEFORE" "$AFTER")
             printf '%s' "$(echo "$CHANGED" | tr '\n' ';')" > /tmp/changed
 
     - name: mark
