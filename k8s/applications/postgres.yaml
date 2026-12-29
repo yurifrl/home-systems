@@ -281,6 +281,17 @@ spec:
                 connectionLimit: 30
                 passwordSecret:
                   name: exporter-temporal-db
+              # board-games catalog (yurifrl/board-games; board-games
+              # Application): owns the `board_games` database. Password lives in
+              # the `board-games-db` 1Password item; mirrored into the databases
+              # ns as `board-games-app-db` by an ExternalSecret in
+              # k8s/applications/board-games.yaml.
+              - name: board_games_app
+                ensure: present
+                login: true
+                connectionLimit: 15
+                passwordSecret:
+                  name: board-games-app-db
 
             # initdb bootstrap (runs ONCE at cluster creation as superuser).
             # The existing `pg` cluster already bootstrapped, so applying this
@@ -454,6 +465,12 @@ spec:
             - name: exporter_temporal_visibility
               ensure: present
               owner: exporter_temporal
+              databaseReclaimPolicy: retain
+            # board-games catalog (role board_games_app). The app applies its
+            # own migrations at boot; the rows are rebuilt from Obsidian.
+            - name: board_games
+              ensure: present
+              owner: board_games_app
               databaseReclaimPolicy: retain
 
           # ---------------------------------------------------------------------

@@ -32,6 +32,9 @@ spec:
         releaseName: board-games
         valueFiles:
           - $values/board-games/values.yaml
+        valuesObject:
+          # The catalog lives in the shared Postgres (database board_games).
+          databaseSecretName: board-games-db
     # Cluster glue: ExternalSecret (1Password) + istio VirtualService.
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: HEAD
@@ -40,6 +43,30 @@ spec:
         valuesObject:
           externalSecrets:
             - name: board-games
+            # DATABASE_URL of the catalog database, from the `board-games-db`
+            # 1Password item's password.
+            - name: board-games-db
+              template:
+                data:
+                  DATABASE_URL: "postgres://board_games_app:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/board_games"
+              data:
+                - secretKey: password
+                  key: board-games-db
+                  property: password
+            # CNPG declarative role password (postgres.yaml role
+            # board_games_app), in the pg cluster's namespace.
+            - name: board-games-app-db-roles
+              namespace: databases
+              targetName: board-games-app-db
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: board_games_app
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: board-games-db
+                  property: password
           virtualServices:
             - name: board-games
               hosts:
