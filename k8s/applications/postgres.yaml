@@ -428,10 +428,6 @@ spec:
               ensure: present
               owner: ax
               databaseReclaimPolicy: retain
-            - name: atepg
-              ensure: present
-              owner: substrate_owner
-              databaseReclaimPolicy: retain
             - name: litellm
               ensure: present
               owner: litellm
@@ -548,6 +544,11 @@ spec:
                 backupOwnerReference: self
                 method: barmanObjectStore
 
+    # Chart 0.8.1 omits Database.spec.permissions. Keep the same retained
+    # pg-atepg resource and grant CONNECT before Substrate runs SET ROLE.
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/lib/postgres
     # PRIVATE values (bucket name, backups switch, HMAC access ID).
     - repoURL: git@github.com:yurifrl/home-systems-values.git
       targetRevision: HEAD

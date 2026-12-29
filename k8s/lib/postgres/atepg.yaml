@@ -1,0 +1,22 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-atepg
+  namespace: databases
+  labels:
+    cnpg.io/cluster: pg
+spec:
+  cluster:
+    name: pg
+  name: atepg
+  ensure: present
+  owner: substrate_owner
+  databaseReclaimPolicy: retain
+  encoding: UTF8
+  template: template1
+  permissions:
+    connect:
+      - name: substrate_owner_user
+        type: grant
+      - name: substrate_readwrite_user
+        type: grant
