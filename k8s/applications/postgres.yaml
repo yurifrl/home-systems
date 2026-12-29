@@ -428,10 +428,6 @@ spec:
               ensure: present
               owner: ax
               databaseReclaimPolicy: retain
-            - name: atepg
-              ensure: present
-              owner: substrate_owner
-              databaseReclaimPolicy: retain
             - name: litellm
               ensure: present
               owner: litellm
@@ -561,6 +557,24 @@ spec:
         valueFiles:
           - $values/postgres/support-values.yaml
         valuesObject:
+          # The upstream 0.8.1 chart omits Database.spec.permissions.
+          # NOINHERIT logins need CONNECT before they can SET ROLE.
+          cnpgDatabases:
+            pg-atepg:
+              cluster:
+                name: pg
+              name: atepg
+              ensure: present
+              owner: substrate_owner
+              databaseReclaimPolicy: retain
+              encoding: UTF8
+              template: template1
+              permissions:
+                connect:
+                  - name: substrate_owner_user
+                    type: grant
+                  - name: substrate_readwrite_user
+                    type: grant
           externalSecrets:
             - name: ax-db
               template:

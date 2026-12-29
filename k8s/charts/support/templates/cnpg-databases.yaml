@@ -1,0 +1,12 @@
+{{- range $name, $spec := .Values.cnpgDatabases }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    cnpg.io/cluster: {{ $spec.cluster.name }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}

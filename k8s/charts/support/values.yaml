@@ -1,3 +1,6 @@
+# CloudNativePG Database specs keyed by resource name for grants the upstream chart omits.
+cnpgDatabases: {}
+
 # Persistent Volume Claims configuration
 persistentVolumeClaims: []
   # - name: claim-name
