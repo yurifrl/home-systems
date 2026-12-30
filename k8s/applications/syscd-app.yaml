@@ -333,12 +333,11 @@ spec:
                     status: 404
                 # Soundcore API (soundcore Application).
                 # No method filter: tus PATCH/HEAD, Range and unbuffered events pass;
-                # timeout 0s keeps long event streams open. /readyz and the audio
+                # no timeout keeps long event streams open. /readyz and the audio
                 # port are never routed.
                 - match:
                     - uri:
                         prefix: /soundcore/v1/
-                  timeout: 0s
                   route:
                     - destination:
                         host: soundcore-api.soundcore.svc.cluster.local
