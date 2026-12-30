@@ -331,6 +331,20 @@ spec:
                         prefix: /internal/
                   directResponse:
                     status: 404
+                # Soundcore API (soundcore Application). DO NOT MERGE until soundcore is
+                # enabled and soundcore-api is Ready: until then this prefix returns 503.
+                # No method filter: tus PATCH/HEAD, Range and unbuffered events pass;
+                # timeout 0s keeps long event streams open. /readyz and the audio
+                # port are never routed.
+                - match:
+                    - uri:
+                        prefix: /soundcore/v1/
+                  timeout: 0s
+                  route:
+                    - destination:
+                        host: soundcore-api.soundcore.svc.cluster.local
+                        port:
+                          number: 8080
                 - route:
                     - destination:
                         host: syscd-api.syscd-app.svc.cluster.local
