@@ -37,6 +37,19 @@ spec:
           # external); nothing to disable besides the shims below.
           server:
             replicaCount: 1
+            # rpi01 is offsite: transactions to Postgres miss their deadline there and
+            # no workflow starts. macintel01 is overloaded.
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - { key: kubernetes.io/hostname, operator: NotIn, values: [rpi01, macintel01] }
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - { key: kubernetes.io/hostname, operator: In, values: [pc01, tp1] }
             config:
               logLevel: "info"
               persistence:
