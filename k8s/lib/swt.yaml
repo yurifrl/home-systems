@@ -1,0 +1,97 @@
+# Retired 2026-12-29: swt was removed from the cluster. To bring it back, move
+# this file to k8s/applications/swt.yaml and restore the swt-writer parts of
+# obsidian.yaml (removed in the same commit).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: swt
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: swt
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    - repoURL: https://github.com/yurifrl/swt.git
+      targetRevision: main
+      path: chart
+      helm:
+        releaseName: swt
+        valuesObject:
+          pollInterval: 2s
+          timezone: America/Sao_Paulo
+          secretName: swt
+          claimName: swt
+          obsidian:
+            url: http://obsidian.obsidian.svc:27124
+            folder: _Meta/Raw/Transcriptions/Soundcore
+            # Set a writer URL to use the folder-only sidecar instead of the plugin.
+            writerURL: ""
+            writerSecret: swt-writer
+
+          transcription:
+            backend: local     # local or openrouter. Local never falls back to the cloud.
+            model: cohere      # cohere (Transcribe 2 Nano) or parakeet (TDT 0.6B v3)
+            threads: 3
+
+          # Keep CPU-heavy inference away from the API server when workers are available.
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: node-role.kubernetes.io/control-plane
+                        operator: DoesNotExist
+
+          resources:
+            worker:
+              requests: { cpu: 50m, memory: 128Mi }
+              limits: { memory: 1536Mi }
+            login:
+              requests: { cpu: 25m, memory: 128Mi }
+              limits: { memory: 1Gi }
+            local:
+              requests: { cpu: 750m, memory: 1Gi }
+              limits: { cpu: "3", memory: 3Gi }
+
+
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: main
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          persistentVolumeClaims:
+            - name: swt
+              storage: 4Gi
+              storageClassName: longhorn-single
+          externalSecrets:
+            - name: swt
+              refreshInterval: 5m
+              annotations:
+                argocd.argoproj.io/sync-wave: "-1"
+              data:
+                - secretKey: SWT_SOUNDCORE_EMAIL
+                  key: swt
+                  property: SWT_SOUNDCORE_EMAIL
+                - secretKey: SWT_SOUNDCORE_PASSWORD
+                  key: swt
+                  property: SWT_SOUNDCORE_PASSWORD
+                - secretKey: OPENROUTER_API_KEY
+                  key: swt
+                  property: OPENROUTER_API_KEY
+                # Reuse only the existing vault API key.
+                - secretKey: OBSIDIAN_API_KEY
+                  key: board-games
+                  property: OBSIDIAN_API_KEY

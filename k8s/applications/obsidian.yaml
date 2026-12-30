@@ -46,21 +46,6 @@ spec:
                 - secretKey: GITHUB_WEBHOOK_SECRET
                   key: obsidian
                   property: GITHUB_WEBHOOK_SECRET
-            # Emit only the writer token. The source is the existing 256-bit
-            # Obsidian key. Keep this template identical in both namespaces.
-            - name: swt-writer
-              refreshInterval: 5m
-              annotations:
-                argocd.argoproj.io/sync-wave: "-1"
-              template:
-                engineVersion: v2
-                mergePolicy: Replace
-                data:
-                  SWT_WRITER_TOKEN: '{{ if ge (len .vaultKey) 32 }}{{ printf "swt-writer/v1:%s" .vaultKey | sha256sum }}{{ end }}'
-              data:
-                - secretKey: vaultKey
-                  key: board-games
-                  property: OBSIDIAN_API_KEY
           deployments:
             - name: obsidian
               # RWO volume (longhorn-single): tear down old pod before starting new one,
@@ -82,29 +67,6 @@ spec:
                 - name: puller-scripts
                   configMap:
                     name: obsidian-vault-puller
-              # The runtime only sees the one output folder. Prepare it as
-              # the same user that owns the existing vault before the subPath mount.
-              initContainers:
-                - name: prepare-soundcore
-                  image: &swtImage ghcr.io/yurifrl/swt:sha-ebd953e2f32b2778bff9e9c2d8bdb5aa52eb9f8a
-                  command: ["/bin/sh", "-ec"]
-                  args:
-                    - test ! -L /raw/Soundcore && mkdir -p /raw/Soundcore && test -w /raw/Soundcore
-                  securityContext: &writerSecurity
-                    runAsNonRoot: true
-                    runAsUser: 1000
-                    runAsGroup: 1000
-                    allowPrivilegeEscalation: false
-                    readOnlyRootFilesystem: true
-                    capabilities: { drop: ["ALL"] }
-                    seccompProfile: { type: RuntimeDefault }
-                  volumeMounts:
-                    - name: config
-                      mountPath: /raw
-                      subPath: vaults/Obsidian/_Meta/Raw/Transcriptions
-                  resources:
-                    requests: { cpu: 5m, memory: 8Mi }
-                    limits: { memory: 32Mi }
               containers:
                 - name: obsidian
                   image: lscr.io/linuxserver/obsidian:latest
@@ -176,31 +138,6 @@ spec:
                   resources:
                     requests: { cpu: 5m, memory: "0" }
                     limits: { memory: 256Mi }
-                # Pinned separately so worker releases do not restart the desktop.
-                - name: swt-writer
-                  image: *swtImage
-                  args: ["writer"]
-                  securityContext: *writerSecurity
-                  ports:
-                    - name: swt-writer
-                      containerPort: 27126
-                      protocol: TCP
-                  env:
-                    - { name: TZ, value: America/Sao_Paulo }
-                    - name: SWT_WRITER_TOKEN
-                      valueFrom:
-                        secretKeyRef: { name: swt-writer, key: SWT_WRITER_TOKEN }
-                  volumeMounts:
-                    - name: config
-                      mountPath: /notes
-                      subPath: vaults/Obsidian/_Meta/Raw/Transcriptions/Soundcore
-                  readinessProbe:
-                    httpGet: { path: /livez, port: swt-writer }
-                    periodSeconds: 10
-                    timeoutSeconds: 3
-                  resources:
-                    requests: { cpu: 5m, memory: 16Mi }
-                    limits: { memory: 192Mi }
           services:
             - name: obsidian
               port: 3000
@@ -209,10 +146,6 @@ spec:
                 - name: http-rest
                   port: 27124
                   targetPort: rest-api
-                  protocol: TCP
-                - name: http-swt
-                  port: 27126
-                  targetPort: swt-writer
                   protocol: TCP
                 - name: http-puller
                   port: 8091
@@ -248,20 +181,6 @@ spec:
                             values: [tailscale]
                   ports:
                     - port: rest-api
-                - from:
-                    - namespaceSelector:
-                        matchLabels:
-                          kubernetes.io/metadata.name: swt
-                      podSelector:
-                        matchLabels:
-                          app.kubernetes.io/instance: swt
-                    # Istio ambient rewrites this cluster's IPv4 kubelet probes
-                    # to a link-local source before Cilium checks ingress.
-                    - ipBlock:
-                        cidr: 169.254.7.127/32
-                  ports:
-                    - port: swt-writer
-                      protocol: TCP
           virtualServices:
             # Only the desktop is routed through the syscd gateways.
             - name: obsidian.svc

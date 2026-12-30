@@ -1,3 +1,6 @@
+# swt is retired: nothing runs here. This only keeps its volume (import history,
+# models, undelivered recordings) until it is deliberately deleted by removing
+# this file. The full definition is in k8s/lib/swt.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,49 +23,6 @@ spec:
       labels:
         istio.io/dataplane-mode: ambient
   sources:
-    - repoURL: https://github.com/yurifrl/swt.git
-      targetRevision: main
-      path: chart
-      helm:
-        releaseName: swt
-        valuesObject:
-          pollInterval: 2s
-          timezone: America/Sao_Paulo
-          secretName: swt
-          claimName: swt
-          obsidian:
-            # Notes are committed straight to the vault repository.
-            githubRepo: yurifrl/Obsidian
-            githubSecret: swt-vault
-            folder: _Meta/Raw/Transcriptions/Soundcore
-
-          transcription:
-            backend: local     # local or openrouter. Local never falls back to the cloud.
-            model: cohere      # cohere (Transcribe 2 Nano) or parakeet (TDT 0.6B v3)
-            threads: 3
-
-          # Keep CPU-heavy inference away from the API server when workers are available.
-          affinity:
-            nodeAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  preference:
-                    matchExpressions:
-                      - key: node-role.kubernetes.io/control-plane
-                        operator: DoesNotExist
-
-          resources:
-            worker:
-              requests: { cpu: 50m, memory: 128Mi }
-              limits: { memory: 1536Mi }
-            login:
-              requests: { cpu: 25m, memory: 128Mi }
-              limits: { memory: 1Gi }
-            local:
-              requests: { cpu: 750m, memory: 1Gi }
-              limits: { cpu: "3", memory: 3Gi }
-
-
     - repoURL: https://github.com/yurifrl/home-systems.git
       targetRevision: main
       path: k8s/charts/support
@@ -72,27 +32,3 @@ spec:
             - name: swt
               storage: 4Gi
               storageClassName: longhorn-single
-          externalSecrets:
-            - name: swt
-              refreshInterval: 5m
-              annotations:
-                argocd.argoproj.io/sync-wave: "-1"
-              data:
-                - secretKey: SWT_SOUNDCORE_EMAIL
-                  key: swt
-                  property: SWT_SOUNDCORE_EMAIL
-                - secretKey: SWT_SOUNDCORE_PASSWORD
-                  key: swt
-                  property: SWT_SOUNDCORE_PASSWORD
-                - secretKey: OPENROUTER_API_KEY
-                  key: swt
-                  property: OPENROUTER_API_KEY
-            # Vault repository token, from the same 1Password item Obsidian uses.
-            - name: swt-vault
-              refreshInterval: 5m
-              annotations:
-                argocd.argoproj.io/sync-wave: "-1"
-              data:
-                - secretKey: GITHUB_TOKEN
-                  key: obsidian
-                  property: GITHUB_TOKEN
