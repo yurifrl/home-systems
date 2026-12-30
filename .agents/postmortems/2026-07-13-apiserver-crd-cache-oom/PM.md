@@ -22,6 +22,7 @@ memories:
   - apiserver-crd-cache-oom-dell01-2026-07-13
 supersedes: []
 related:
+  - 2026-12-30-macintel01-control-plane-cpu-starvation
   - 2026-07-05-argocd-crossplane-webhook-blocks-sync
   - 2026-08-09-argocd-appset-dual-manager-prune
   - 2026-08-10-longhorn-daemonsets-excluded-from-dell01

@@ -28,6 +28,7 @@ tk: [tk-kft, tk-gjx, tk-ndu, tk-ac9, tk-qpb]
 memories: [crossplane-provider-write-storm-2026-10-15]
 supersedes: []
 related:
+  - 2026-12-30-macintel01-control-plane-cpu-starvation
   - 2026-08-16-crossplane-finalizer-retry-storm
   - 2026-10-14-pc01-qemu-memory-overcommit-wedge
 ---

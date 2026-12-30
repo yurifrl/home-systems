@@ -24,6 +24,7 @@ beads: [home-systems-5sw]
 memories: [csi-provisioner-pinned-cordoned-node-2026-07-18]
 supersedes: []
 related:
+  - 2026-12-30-macintel01-control-plane-cpu-starvation
   - 2026-07-05-hermes-rwx-sharemanager-cross-site
 ---
 
