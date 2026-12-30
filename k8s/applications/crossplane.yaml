@@ -38,7 +38,7 @@ spec:
         # control-plane apiserver (same remedy as the gcp-storage-pinned provider
         # runtime config), bypassing the VIP.
         extraEnvVarsCrossplane:
-          KUBERNETES_SERVICE_HOST: "192.168.68.91"
+          KUBERNETES_SERVICE_HOST: "192.168.68.100"
           KUBERNETES_SERVICE_PORT: "6443"
         # rbac-manager needs the SAME two remedies as core above: its lease
         # renewals through the flaky VIP crashed it with "leader election lost"
@@ -64,7 +64,7 @@ spec:
               operator: Exists
               effect: NoSchedule
         extraEnvVarsRBACManager:
-          KUBERNETES_SERVICE_HOST: "192.168.68.91"
+          KUBERNETES_SERVICE_HOST: "192.168.68.100"
           KUBERNETES_SERVICE_PORT: "6443"
         # Throttle core's reconcile loop. Core (not the providers) reconciles
         # ManagedResourceDefinitions; a hot no-op loop was PUTting MRDs at ~20/s,

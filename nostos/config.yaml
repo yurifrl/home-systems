@@ -147,21 +147,14 @@ nodes:
     boot:
       method: pxe
   macintel01:
-    # amd64 control plane running as a UTM VM on a 2020 Core i7 / 32GB Intel Mac.
-    # Promoted worker->controlplane 2026-08-05 to replace the 8GB dell01 CP,
-    # which OOM-wedged etcd/apiserver (2026-07-13 + 2026-08-05 incidents). 32GB
-    # gives etcd/apiserver real headroom; workloads still run here, protected by
-    # kubelet reservations + PriorityClasses rather than a NoSchedule taint.
-    # In-place promotion via `nostos apply macintel01 --mode reboot` (node is
-    # already installed; apply-config swaps type worker->controlplane + reboots,
-    # etcd auto-joins dell01 over the tailnet). No ISO/maintenance boot needed.
-    # Static IP .91 on the 192.168.68.0/24 cluster LAN (same net as dell01 CP
-    # and macarm01 .90), above the DHCP pool so it can't be leased away.
+    # amd64 worker running as a UTM VM on a 2020 Core i7 Intel Mac. Held the
+    # control plane 2026-08-05 to 2026-12-29; demoted because the VM throttles.
+    # Static IP .91, above the DHCP pool so it can't be leased away.
     mac: "3a:2b:ab:8e:bb:b7"
     ip: 192.168.68.91
     tailscale_ip: 100.65.212.5
     type: vm # UTM guest
-    role: controlplane
+    role: worker
     arch: amd64
     install_disk: /dev/sda
     template: macintel01.yaml
