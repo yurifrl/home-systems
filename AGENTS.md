@@ -8,9 +8,9 @@ This is a home lab infrastructure repository managing a Kubernetes cluster runni
 ### Infrastructure Layers
 
 1. **Talos Linux**: Kubernetes OS running on bare metal and VMs:
-   - Control plane: macintel01 (192.168.68.91) — UTM VM
+   - Control plane: dell01 (192.168.68.100) — Dell OptiPlex, since 2026-12-29
    - Workers:
-     - dell01 (192.168.68.100): Dell OptiPlex — hosted the control plane until 2026-06, now a worker
+     - macintel01 (192.168.68.91): UTM VM on an Intel Mac — held the control plane until 2026-12-29
      - tp1 (192.168.68.107), tp4 (192.168.68.114): Turing Pi RK1
      - rpi01 (192.168.9.170): Raspberry Pi, offsite — reaches the cluster over Tailscale
      - macarm01 (192.168.68.90): UTM VM (currently NotReady)
@@ -252,11 +252,11 @@ kubectl -n istio-system logs -l app=ztunnel -f | grep -E "inbound|outbound"
 
 ## Node-Specific Details
 
-**Worker — dell01** (192.168.68.100):
-- Dell OptiPlex 3080M, amd64, NVMe
-- Managed by **`nostos`**; template `nostos/templates/dell01.yaml`, rendered
-  machineconfig in `nostos/state/configs/` (gitignored)
-- Hosted the control plane until 2026-06 (moved to macintel01)
+**Control plane — dell01** (192.168.68.100):
+- Dell OptiPlex 3080M, amd64, NVMe, 36GB
+- Managed by **`nostos`**; template `nostos/templates/dell01.yaml`
+- Only the workloads in `docs/argo-crossplane-hardening.md` "Placement
+  policy" may tolerate its control-plane taint
 
 **Hypervisor host — proxmox-pc01** (192.168.68.112):
 - Bare metal (Gigabyte B450 Aorus Elite V2) running Proxmox VE, PXE-installed
