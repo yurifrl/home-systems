@@ -21,6 +21,12 @@ controller:
   # schedules freely; repoServer co-locates onto its node via podAffinity so the
   # gRPC stays on loopback -- no hardcoded node, so a node outage can't strand
   # ArgoCD (2026-08-01: macintel01 down stranded the whole control plane).
+  # Without a CPU request it starves on a busy node: health checks hit their
+  # deadline, apps turn Unknown and every root sync times out (macarm01, 2026-12-30).
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
   metrics:
     enabled: true
     serviceMonitor:
