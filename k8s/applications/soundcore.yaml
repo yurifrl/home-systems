@@ -1,0 +1,185 @@
+# soundcore: the Soundcore API and worker from syscd-app/soundcore/deploy/chart
+# (second Argo source, same private repo as the `syscd-app` values source; its
+# credential is `argocd-syscd-app` in argo-support.yaml).
+#
+# DISABLED. The chart renders nothing until `enabled: true` AND an image digest
+# is set below. The digest is not published yet, so `image` stays unset.
+# Turning it on is a separate, reviewed change (see syscd-app/soundcore/deploy/README.md
+# "First cluster test after approval").
+#
+# Shared with SysCD on purpose, nothing else:
+#   - Postgres: roles soundcore_* in postgres.yaml; schema `soundcore` in
+#     SysCD's database `budget` (owner role `syscd`; Budget uses budget_app).
+#   - Temporal: namespace `soundcore` on syscd-temporal (syscd-temporal.yaml).
+#   - Routing: /soundcore/v1/ on api.syscd.live, in the syscd-api VirtualService
+#     (syscd-app.yaml). The SysCD web page /soundcore stays on the web app.
+#   - Session verifier: SysCD's syscd-api reads SOUNDCORE_SESSION_SERVICE_SECRET
+#     from the `syscd-app` 1Password item (envFrom), the same field the
+#     `soundcore-session` secret below reads.
+#
+# 1Password (vault `kubernetes`) fields that must exist:
+#   item `soundcore`:
+#     SOUNDCORE_MIGRATOR_DB_PASSWORD    login soundcore_migrator
+#     SOUNDCORE_API_DB_PASSWORD         login soundcore_api
+#     SOUNDCORE_DISPATCHER_DB_PASSWORD  login soundcore_dispatcher
+#     SOUNDCORE_SPEECH_DB_PASSWORD      login soundcore_speech
+#   item `syscd-app`:
+#     SOUNDCORE_SESSION_SERVICE_SECRET  shared service secret (SysCD and Soundcore)
+# Until these exist the ExternalSecrets report SecretSyncedError. Nothing
+# consumes them while the chart is disabled.
+#
+# Storage: the chart renders the 8Gi longhorn-single claim `soundcore-audio` only
+# when enabled. It carries Prune=false / Delete=false, so an Argo prune keeps it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: soundcore
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: soundcore
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+  sources:
+    # Chart from the syscd-app repo. Read the values in valuesObject below.
+    # Pinned to a reviewed commit: it moves in the same reviewed commit as the image digest.
+    - repoURL: git@github.com:yurifrl/syscd-app.git
+      targetRevision: 6927011ec0b834aa3e721a2727f482ca052aae63
+      path: soundcore/deploy/chart
+      helm:
+        releaseName: soundcore # Deployments and Services are named soundcore-api, soundcore-worker, soundcore-audio
+        valuesObject:
+          enabled: false
+          # Single place for the image digest. Set `image: <repository>@sha256:<digest>`
+          # from the Soundcore release summary when publishing. Left unset on purpose.
+          audioClaim: soundcore-audio
+          audioCapacity: 8Gi
+          # Synthetic fixtures only (bytes:duration_ms:sha256, from proof/fixture.sh).
+          # Empty while disabled. Mutually exclusive with personalUploads.
+          allowedClips: ""
+          personalUploads: false
+          temporal:
+            host: syscd-temporal-frontend.syscd-app.svc.cluster.local
+            port: 7233
+            namespace: soundcore
+          session:
+            host: syscd-api.syscd-app.svc.cluster.local
+            port: 3000
+          gatewayNamespace: istio-system
+          secrets:
+            migrate: soundcore-migrator-db
+            api: soundcore-api-db
+            workflow: soundcore-dispatcher-db
+            speech: soundcore-speech-db
+            session: soundcore-session
+
+    # Support chart: ExternalSecrets this Application needs.
+    - repoURL: https://github.com/yurifrl/home-systems.git
+      targetRevision: HEAD
+      path: k8s/charts/support
+      helm:
+        valuesObject:
+          externalSecrets:
+            # Pod database URLs (the chart reads each one as `database-url`).
+            # Database `budget` is SysCD's (owner role syscd, postgres.yaml); the
+            # Budget app uses its own `budget_app` and is not involved.
+            - name: soundcore-migrator-db
+              template:
+                type: Opaque
+                data:
+                  database-url: "postgres://soundcore_migrator:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/budget"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_MIGRATOR_DB_PASSWORD
+            - name: soundcore-api-db
+              template:
+                type: Opaque
+                data:
+                  database-url: "postgres://soundcore_api:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/budget"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_API_DB_PASSWORD
+            - name: soundcore-dispatcher-db
+              template:
+                type: Opaque
+                data:
+                  database-url: "postgres://soundcore_dispatcher:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/budget"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_DISPATCHER_DB_PASSWORD
+            - name: soundcore-speech-db
+              template:
+                type: Opaque
+                data:
+                  database-url: "postgres://soundcore_speech:{{ .password | urlquery }}@pg-rw.databases.svc.cluster.local:5432/budget"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_SPEECH_DB_PASSWORD
+            # CNPG declarative role passwords: basic-auth secrets in `databases`
+            # (postgres.yaml managed.roles passwordSecret names).
+            - name: soundcore-migrator-role
+              namespace: databases
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: soundcore_migrator
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_MIGRATOR_DB_PASSWORD
+            - name: soundcore-api-role
+              namespace: databases
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: soundcore_api
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_API_DB_PASSWORD
+            - name: soundcore-dispatcher-role
+              namespace: databases
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: soundcore_dispatcher
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_DISPATCHER_DB_PASSWORD
+            - name: soundcore-speech-role
+              namespace: databases
+              template:
+                type: kubernetes.io/basic-auth
+                data:
+                  username: soundcore_speech
+                  password: "{{ .password }}"
+              data:
+                - secretKey: password
+                  key: soundcore
+                  property: SOUNDCORE_SPEECH_DB_PASSWORD
+            # Shared service secret for the SysCD session verifier. The same
+            # field is read by syscd-api through its `syscd-app` envFrom.
+            - name: soundcore-session
+              data:
+                - secretKey: service-secret
+                  key: syscd-app
+                  property: SOUNDCORE_SESSION_SERVICE_SECRET
