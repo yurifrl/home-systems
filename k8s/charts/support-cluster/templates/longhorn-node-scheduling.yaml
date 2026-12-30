@@ -1,5 +1,6 @@
 {{- if .Values.longhornNodeScheduling.enabled }}
-# longhorn-node-scheduling: every Longhorn node must accept replica scheduling.
+# longhorn-node-scheduling: every Longhorn node accepts replica scheduling,
+# except those listed in skipNodes, which are kept closed.
 #
 # WHY: (2026-09-16 incident) rpi01 and macintel01 shipped with
 # allowScheduling=false, leaving tp1+tp4 as the only replica-capable disks.
@@ -11,7 +12,8 @@
 # This CronJob re-asserts the invariant: allowScheduling=true on EVERY
 # nodes.longhorn.io. Nodes without disks are ignored by Longhorn for replica
 # placement, so flipping them is harmless; nodes with disks gain replica homes.
-# Intentional exceptions go in skipNodes (a values change, visible in git —
+# Intentional exceptions go in skipNodes, enforced as allowScheduling=false
+# (a values change, visible in git —
 # not a silent toggle in the Longhorn UI that nobody remembers making).
 #
 # NOTE: control-plane dell01 currently has a Longhorn disk configured but
@@ -91,20 +93,21 @@ spec:
                 - -c
                 - |
                   set -eu
-                  # Enable allowScheduling on every Longhorn node except SKIP_NODES.
-                  # jq emits one node name per line for anything that drifted.
+                  # allowScheduling is true everywhere except SKIP_NODES, where it
+                  # is false. jq emits "node wanted" for anything that drifted.
                   kubectl -n longhorn-system get nodes.longhorn.io -o json \
                     | jq -r --argjson skip "$SKIP_NODES" '
                         .items[]
-                        | select(.metadata.name as $n | $skip | index($n) | not)
-                        | select(.spec.allowScheduling != true)
-                        | .metadata.name' \
-                    | while read -r node; do
-                        echo "scheduling: enabling allowScheduling on $node"
+                        | .metadata.name as $n
+                        | ($skip | index($n) | not) as $want
+                        | select(.spec.allowScheduling != $want)
+                        | "\($n) \($want)"' \
+                    | while read -r node want; do
+                        echo "scheduling: setting allowScheduling=$want on $node"
                         kubectl -n longhorn-system patch nodes.longhorn.io "$node" \
-                          --type merge -p '{"spec":{"allowScheduling":true}}'
+                          --type merge -p "{\"spec\":{\"allowScheduling\":$want}}"
                       done
-                  echo "scheduling: invariant holds (all nodes allowScheduling=true)"
+                  echo "scheduling: invariant holds"
               resources:
                 requests:
                   cpu: 10m
