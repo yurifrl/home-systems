@@ -68,7 +68,7 @@ nodes:
     ip: 192.168.68.100
     tailscale_ip: 100.82.148.37
     type: metal # bare-metal cluster member
-    role: worker
+    role: controlplane
     arch: amd64
     install_disk: /dev/nvme0n1
     template: dell01.yaml

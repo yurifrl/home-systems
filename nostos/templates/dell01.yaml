@@ -1,11 +1,10 @@
-# Talos machineconfig TEMPLATE for dell01 (OptiPlex 3080M, amd64)
-# Role: WORKER at 192.168.68.100
+# Talos machineconfig TEMPLATE for dell01 (OptiPlex 3080M, amd64, 36GB)
+# Role: CONTROL PLANE at 192.168.68.100
 #
-# DEMOTED controlplane->worker on 2026-08-05. The control plane moved to
-# macintel01 (32GB) because dell01's 8GB repeatedly OOM-wedged etcd/apiserver.
-# In-place demotion via `nostos apply dell01 --mode reboot` after dell01 was
-# removed from etcd (`talosctl etcd remove-member`). As a worker Talos runs no
-# etcd; the stale /var/lib/etcd is ignored.
+# Took the control plane back from the macintel01 VM on 2026-12-29 (owner):
+# that VM throttles on its 4 physical cores and kept losing the API. dell01
+# had 8GB when it last held it (OOM-wedged); it now has 36GB.
+# In-place promotion via `nostos apply dell01 --mode reboot`; etcd auto-joins.
 #
 # Secrets are the shared cluster secrets (1Password "kubernetes" vault).
 version: v1alpha1
@@ -13,11 +12,11 @@ debug: false
 persist: true
 
 machine:
-  type: worker
+  type: controlplane
   token: "op://kubernetes/talos/MACHINE_TOKEN"
   ca:
     crt: "op://kubernetes/talos/MACHINE_CA_CRT"
-    key: ""
+    key: "op://kubernetes/talos/MACHINE_CA_KEY"
   certSANs:
     - 192.168.68.100
     - 100.82.148.37
@@ -30,30 +29,24 @@ machine:
     image: ghcr.io/siderolabs/kubelet:v1.37.1
     defaultRuntimeSeccompProfileEnabled: true
     disableManifestsDirectory: true
-    # Keep node-protection reservations: dell01 is only 8GB, so guard the OS +
-    # kubelet against a workload spike OOMing the node.
+    # Reserve OS + kubelet + control-plane overhead so workload cgroups can
+    # never starve etcd/apiserver.
     extraConfig:
       systemReserved:
-        cpu: 150m
-        memory: 512Mi
+        cpu: 200m
+        memory: 1Gi
       kubeReserved:
-        cpu: 150m
-        memory: 512Mi
-      # 2026-08-30 wedge postmortem: 1202 leaked containerd shims (~7.7GiB RSS)
-      # thrashed this 8GB node into D-state; kubelet could not evict (PLEG dead)
-      # and Talos could not reboot (stopAllPods hung). Three guards now:
-      # 1) evict workloads early instead of letting reclaim thrash (250Mi headroom)
-      # 2) kill the biggest process (oom_kill_allocating_task) instead of full
-      #    OOM scan that itself wedges under memory pressure
-      # 3) kernel self-reboots 60s after OOM kill if memory does not recover —
-      #    survives even when userspace (kubelet/containerd) is wedged
+        cpu: 300m
+        memory: 2Gi
       evictionHard:
-        memory.available: "250Mi"
+        memory.available: "1Gi"
         nodefs.available: "10%"
         imagefs.available: "10%"
+    # Register on the LAN IP so API traffic does not go through tailscale.
+    # Needs the /32 in TS_ROUTES below (rpi01).
     nodeIP:
       validSubnets:
-        - 100.64.0.0/10
+        - 192.168.68.0/24
   network:
     hostname: dell01
     interfaces:
@@ -96,7 +89,6 @@ machine:
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
     node.longhorn.io/create-default-disk: "false"
-    # atelet DaemonSet pins nodes via nodeSelector ate.dev/substrate: "true"
     # (generic capability marker, never a version — bumps don't require
     # re-labeling).
     ate.dev/substrate: "true"
@@ -110,32 +102,99 @@ machine:
 cluster:
   id: "op://kubernetes/talos/CLUSTER_ID"
   secret: "op://kubernetes/talos/CLUSTER_SECRET"
-  # Worker: controlPlane.endpoint + extraHostEntries injected by nostos (now
-  # pointing at macintel01, the sole control plane).
+  # Control plane is closed to workloads (owner, 2026-12-28): the full load
+  # starved apiserver/etcd on the then control plane. What may run here is
+  # picked by hand, see docs/argo-crossplane-hardening.md "Placement policy".
+  allowSchedulingOnControlPlanes: false
+  # controlPlane.endpoint + extraHostEntries are injected by nostos from
+  # cluster.endpoint and the controlplane node set. Do not hardcode here.
   clusterName: talos-default
   network:
+    cni:
+      # Cilium is the CNI (already running cluster-wide). Talos must NOT install
+      # flannel; cilium-agent DaemonSet covers this node.
+      name: none
     dnsDomain: cluster.local
     podSubnets:
       - 10.244.0.0/16
     serviceSubnets:
       - 10.96.0.0/12
   token: "op://kubernetes/talos/CLUSTER_TOKEN"
+  secretboxEncryptionSecret: "op://kubernetes/talos/CLUSTER_SECRETBOXENCRYPTIONSECRET"
   ca:
     crt: "op://kubernetes/talos/CLUSTER_CA_CRT"
-    key: ""
+    key: "op://kubernetes/talos/CLUSTER_CA_KEY"
+  aggregatorCA:
+    crt: "op://kubernetes/talos/CLUSTER_AGGREGATORCA_CRT"
+    key: "op://kubernetes/talos/CLUSTER_AGGREGATORCA_KEY"
+  serviceAccount:
+    key: "op://kubernetes/talos/CLUSTER_SERVICEACCOUNT_KEY"
+  apiServer:
+    image: registry.k8s.io/kube-apiserver:v1.37.1
+    certSANs:
+      - 192.168.68.100
+      - 100.82.148.37
+    disablePodSecurityPolicy: true
+    admissionControl:
+      - name: PodSecurity
+        configuration:
+          apiVersion: pod-security.admission.config.k8s.io/v1
+          kind: PodSecurityConfiguration
+          defaults:
+            enforce: privileged
+            enforce-version: latest
+            audit: privileged
+            audit-version: latest
+            warn: privileged
+            warn-version: latest
+          exemptions:
+            namespaces:
+              - kube-system
+              - metallb-system
+              - istio-system
+            runtimeClasses: []
+            usernames: []
+    auditPolicy:
+      apiVersion: audit.k8s.io/v1
+      kind: Policy
+      rules:
+        - level: Metadata
+  controllerManager:
+    image: registry.k8s.io/kube-controller-manager:v1.37.1
+  proxy:
+    image: registry.k8s.io/kube-proxy:v1.37.1
+  scheduler:
+    image: registry.k8s.io/kube-scheduler:v1.37.1
   discovery:
     enabled: true
     registries:
       kubernetes:
         disabled: true
       service: {}
+  etcd:
+    # Advertise the etcd peer URL on the Tailscale CGNAT range so the peer is
+    # reachable cross-LAN without importing routes (all members).
+    advertisedSubnets:
+      - 100.64.0.0/10
+    # Tolerate slow/overloaded etcd so a busy leader does not trigger election
+    # storms. All members must use the same timings.
+    extraArgs:
+      heartbeat-interval: "1000"
+      election-timeout: "10000"
+    ca:
+      crt: "op://kubernetes/talos/CLUSTER_ETCD_CA_CRT"
+      key: "op://kubernetes/talos/CLUSTER_ETCD_CA_KEY"
 ---
 apiVersion: v1alpha1
 kind: ExtensionServiceConfig
 name: tailscale
 environment:
   - TS_AUTHKEY=tailscale://authkey?description=dell01
-  - TS_ROUTES=192.168.68.0/24
+  # LAN-registered node: omit local endpoints (cilium_host recursion,
+  # 2026-07-12) and advertise our own /32 so rpi01's VXLAN arrives on
+  # tailscale0 (see macintel01 history, 2026-12-15). No --accept-routes.
+  - TS_DEBUG_OMIT_LOCAL_ADDRS=true
+  - TS_ROUTES=192.168.68.0/24,192.168.68.100/32
   - TS_EXTRA_ARGS=--reset
 ---
 # Cilium-marked packets must consult Tailscale's route table (52) like
