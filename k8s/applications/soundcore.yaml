@@ -2,10 +2,8 @@
 # (second Argo source, same private repo as the `syscd-app` values source; its
 # credential is `argocd-syscd-app` in argo-support.yaml).
 #
-# DISABLED. The chart renders nothing until `enabled: true` AND an image digest
-# is set below. The digest is not published yet, so `image` stays unset.
-# Turning it on is a separate, reviewed change (see syscd-app/soundcore/deploy/README.md
-# "First cluster test after approval").
+# Accepts one synthetic clip only (`allowedClips`). Opening it to a person's own
+# recordings (`personalUploads` + `personalAccounts`) is a separate change.
 #
 # Shared with SysCD on purpose, nothing else:
 #   - Postgres: roles soundcore_* in postgres.yaml; schema `soundcore` in
@@ -25,11 +23,9 @@
 #     SOUNDCORE_SPEECH_DB_PASSWORD      login soundcore_speech
 #   item `syscd-app`:
 #     SOUNDCORE_SESSION_SERVICE_SECRET  shared service secret (SysCD and Soundcore)
-# Until these exist the ExternalSecrets report SecretSyncedError. Nothing
-# consumes them while the chart is disabled.
 #
-# Storage: the chart renders the 8Gi longhorn-single claim `soundcore-audio` only
-# when enabled. It carries Prune=false / Delete=false, so an Argo prune keeps it.
+# Storage: 8Gi longhorn-ha claim `soundcore-audio` (two copies, because phones
+# delete theirs after upload). Prune=false / Delete=false, so an Argo prune keeps it.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -55,19 +51,19 @@ spec:
     # Chart from the syscd-app repo. Read the values in valuesObject below.
     # Pinned to a reviewed commit: it moves in the same reviewed commit as the image digest.
     - repoURL: git@github.com:yurifrl/syscd-app.git
-      targetRevision: 6927011ec0b834aa3e721a2727f482ca052aae63
+      targetRevision: a8dc5a42e752988a39b82ff237e92e4c051b6616
       path: soundcore/deploy/chart
       helm:
         releaseName: soundcore # Deployments and Services are named soundcore-api, soundcore-worker, soundcore-audio
         valuesObject:
-          enabled: false
-          # Single place for the image digest. Set `image: <repository>@sha256:<digest>`
-          # from the Soundcore release summary when publishing. Left unset on purpose.
+          enabled: true
+          # The digest in the Soundcore release summary for targetRevision.
+          image: ghcr.io/yurifrl/syscd-app-soundcore@sha256:2a3f426cc4f360223cf76c7d01af16ecf3c6f641c4aee27856223a30fd64723d
           audioClaim: soundcore-audio
           audioCapacity: 8Gi
           # Synthetic fixtures only (bytes:duration_ms:sha256, from proof/fixture.sh).
-          # Empty while disabled. Mutually exclusive with personalUploads.
-          allowedClips: ""
+          # Mutually exclusive with personalUploads.
+          allowedClips: "23999:5900:aa8275279628f2397b09af3d2925d45a08e4bfb72803b53c49df0d1f243904b6"
           personalUploads: false
           temporal:
             host: syscd-temporal-frontend.syscd-app.svc.cluster.local
@@ -77,6 +73,27 @@ spec:
             host: syscd-api.syscd-app.svc.cluster.local
             port: 3000
           gatewayNamespace: istio-system
+          affinity:
+            api:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        # rpi01 is offsite and its pods cannot resolve cluster DNS.
+                        # macintel01 is overloaded: probes and its kubelet time out.
+                        - { key: kubernetes.io/hostname, operator: NotIn, values: [rpi01, macintel01] }
+            worker:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - { key: kubernetes.io/hostname, operator: NotIn, values: [rpi01, macintel01] }
+                # Transcription uses the CPU for as long as a recording takes.
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - { key: kubernetes.io/hostname, operator: In, values: [pc01] }
           secrets:
             migrate: soundcore-migrator-db
             api: soundcore-api-db
