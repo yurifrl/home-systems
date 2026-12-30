@@ -27,7 +27,7 @@ spec:
         - argocd-application-controller
   sources:
     - repoURL: https://blob.istio.io/istio-release/charts
-      targetRevision: "1.30.8"
+      targetRevision: "1.32.2"
       chart: gateway
       helm:
         # istio gateway chart 1.26.2 ships a values.schema.json that newer Helm
