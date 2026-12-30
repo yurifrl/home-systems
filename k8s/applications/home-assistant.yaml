@@ -30,6 +30,15 @@ spec:
               enabled: true
               image:
                 tag: latest
+          # Startup on a busy node (rpi01, load ~40) takes longer than the
+          # liveness probe's 60s, which killed it in a loop (2026-12-30).
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
           persistence:
             enabled: true
             # Data migrated from the old local-path volume into this Longhorn PVC.
