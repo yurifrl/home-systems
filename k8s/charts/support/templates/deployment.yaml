@@ -29,6 +29,9 @@ spec:
       {{- end }}
     spec:
       nodeSelector: {{ toYaml .nodeSelector | nindent 8 }}
+      {{- with .affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}

@@ -158,6 +158,13 @@ spec:
           deployments:
             # Static web build served by busybox httpd on :8080.
             - name: syscd-app
+              # macintel01 is overloaded: image pulls hang there and probes time out.
+              affinity: &healthy-nodes
+                nodeAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    nodeSelectorTerms:
+                      - matchExpressions:
+                          - { key: kubernetes.io/hostname, operator: NotIn, values: [macintel01] }
               image:
                 repository: ghcr.io/yurifrl/syscd-app
                 tag: latest
@@ -182,6 +189,7 @@ spec:
             # syscd-app 1Password item: YOUTUBE_API_KEY); channels seeded from the
             # ourtube-channels ConfigMap via OT_CHANNELS_CONFIG_PATH.
             - name: syscd-api
+              affinity: *healthy-nodes
               image:
                 repository: ghcr.io/yurifrl/syscd-app-api
                 tag: latest
@@ -235,6 +243,7 @@ spec:
             # entrypoint). No HTTP port. Image tag: imageTags.syscd-worker in
             # the syscd-app repo's k8s/values.yaml (must track syscd-api's tag).
             - name: syscd-worker
+              affinity: *healthy-nodes
               image:
                 repository: ghcr.io/yurifrl/syscd-app-api
                 tag: latest
@@ -271,6 +280,7 @@ spec:
             # imageTags.syscd-admin in the syscd-app repo's k8s/values.yaml
             # (the release workflow must add it next to syscd-app / syscd-api).
             - name: syscd-admin
+              affinity: *healthy-nodes
               image:
                 repository: ghcr.io/yurifrl/syscd-app-admin
                 tag: latest
