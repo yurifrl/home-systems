@@ -309,9 +309,23 @@ spec:
                 name: syscd-app
                 namespace: syscd-app
                 port: 80
+            # /internal/* is for in-cluster callers only (session verifier, reached
+            # directly on syscd-api:3000, not through this gateway). No public client
+            # uses it, so the public host answers 404 before the catch-all.
             - name: syscd-api
               hosts:
                 - api.syscd.live
+              http:
+                - match:
+                    - uri:
+                        prefix: /internal/
+                  directResponse:
+                    status: 404
+                - route:
+                    - destination:
+                        host: syscd-api.syscd-app.svc.cluster.local
+                        port:
+                          number: 3000
               service:
                 name: syscd-api
                 namespace: syscd-app
