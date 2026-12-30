@@ -476,6 +476,12 @@ spec:
               ensure: present
               owner: syscd
               databaseReclaimPolicy: retain
+              # Soundcore schema (syscd-app/soundcore). Owned by the NOLOGIN role
+              # soundcore_owner; the Soundcore migrator SET ROLEs to it.
+              schemas:
+                - name: soundcore
+                  owner: soundcore_owner
+                  ensure: present
             # food-tracker (role food_tracker_app). Its data was copied out of
             # `budget` on 2026-12-20 by a one-off init container (home-systems
             # de4af268; the marker table public.db_split_copy records the row
