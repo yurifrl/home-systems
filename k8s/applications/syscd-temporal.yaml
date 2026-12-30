@@ -153,6 +153,61 @@ spec:
                         resources:
                           requests: { cpu: 5m, memory: 32Mi }
                           limits: { memory: 128Mi }
+            # Namespace `soundcore` (Soundcore workflows and speech queues). Not in
+            # namespaces.namespace above: that list is part of the chart's namespace Job
+            # template, which is immutable, so changing it would fail the sync. This is
+            # an ordinary tracked Job (not a hook), so adding or changing it makes Argo
+            # CD sync. It has no TTL, so Argo does not recreate it, and it stays idempotent.
+            # Job templates are immutable: bump the -vN suffix whenever the template changes.
+            - |
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: syscd-temporal-soundcore-namespace-v1
+              spec:
+                backoffLimit: 20
+                template:
+                  spec:
+                    restartPolicy: OnFailure
+                    # rpi01 is offsite and its pods cannot resolve cluster DNS.
+                    affinity:
+                      nodeAffinity:
+                        requiredDuringSchedulingIgnoredDuringExecution:
+                          nodeSelectorTerms:
+                            - matchExpressions:
+                                - { key: kubernetes.io/hostname, operator: NotIn, values: [rpi01] }
+                    containers:
+                      - name: soundcore-namespace
+                        image: temporalio/admin-tools:1.32.2
+                        env:
+                          - name: TEMPORAL_ADDRESS
+                            value: syscd-temporal-frontend.syscd-app.svc.cluster.local:7233
+                        command:
+                          - sh
+                          - -c
+                          - |
+                            # describe exits non-zero for two different reasons. Only "not found"
+                            # may fall through to create. Anything else (unreachable server,
+                            # auth, timeout) fails the Job so Argo CD shows the error.
+                            if out=$(temporal operator namespace describe -n soundcore 2>&1); then
+                              echo "namespace soundcore exists"
+                              exit 0
+                            fi
+                            case "$out" in
+                              *"not found"*|*"NotFound"*) ;;
+                              *) echo "describe failed: $out" >&2; exit 1 ;;
+                            esac
+                            if out=$(temporal operator namespace create -n soundcore --retention 14d 2>&1); then
+                              echo "created namespace soundcore"
+                            else
+                              case "$out" in
+                                *"already exists"*|*"AlreadyExists"*) echo "namespace soundcore already exists" ;;
+                                *) echo "create failed: $out" >&2; exit 1 ;;
+                              esac
+                            fi
+                        resources:
+                          requests: { cpu: 5m, memory: 32Mi }
+                          limits: { memory: 128Mi }
 
     # Support chart: Temporal UI host (tailnet only) + the DB credentials.
     - repoURL: https://github.com/yurifrl/home-systems.git
