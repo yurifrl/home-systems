@@ -1,6 +1,8 @@
 # Retired 2026-12-29: swt was removed from the cluster. To bring it back, move
 # this file to k8s/applications/swt.yaml and restore the swt-writer parts of
 # obsidian.yaml (removed in the same commit).
+# Its volume was deleted too: it would start empty and import only the last 24h
+# of recordings.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
