@@ -324,6 +324,41 @@ spec:
                 connectionLimit: 15
                 passwordSecret:
                   name: board-games-app-db
+              # Soundcore (syscd-app/soundcore; soundcore Application). Its schema
+              # `soundcore` lives in the existing SysCD database `budget` (owner
+              # role syscd), not a new database. soundcore_owner is the NOLOGIN
+              # schema owner; the migrator SET ROLEs to it. Passwords: 1Password
+              # item `soundcore`, mirrored into `databases` as the
+              # soundcore-*-role basic-auth secrets by k8s/applications/soundcore.yaml.
+              - name: soundcore_owner
+                ensure: present
+                login: false
+              - name: soundcore_migrator
+                ensure: present
+                login: true
+                inherit: false
+                inRoles: [soundcore_owner]
+                connectionLimit: 2
+                passwordSecret:
+                  name: soundcore-migrator-role
+              - name: soundcore_api
+                ensure: present
+                login: true
+                connectionLimit: 10
+                passwordSecret:
+                  name: soundcore-api-role
+              - name: soundcore_dispatcher
+                ensure: present
+                login: true
+                connectionLimit: 5
+                passwordSecret:
+                  name: soundcore-dispatcher-role
+              - name: soundcore_speech
+                ensure: present
+                login: true
+                connectionLimit: 5
+                passwordSecret:
+                  name: soundcore-speech-role
 
             # initdb bootstrap (runs ONCE at cluster creation as superuser).
             # The existing `pg` cluster already bootstrapped, so applying this

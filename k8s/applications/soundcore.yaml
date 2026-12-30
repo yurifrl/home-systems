@@ -135,6 +135,10 @@ spec:
             - name: soundcore-migrator-role
               namespace: databases
               template:
+                metadata:
+                  labels:
+                    # CloudNativePG reloads the role password when this Secret changes or appears.
+                    cnpg.io/reload: "true"
                 type: kubernetes.io/basic-auth
                 data:
                   username: soundcore_migrator
@@ -146,6 +150,10 @@ spec:
             - name: soundcore-api-role
               namespace: databases
               template:
+                metadata:
+                  labels:
+                    # CloudNativePG reloads the role password when this Secret changes or appears.
+                    cnpg.io/reload: "true"
                 type: kubernetes.io/basic-auth
                 data:
                   username: soundcore_api
@@ -157,6 +165,10 @@ spec:
             - name: soundcore-dispatcher-role
               namespace: databases
               template:
+                metadata:
+                  labels:
+                    # CloudNativePG reloads the role password when this Secret changes or appears.
+                    cnpg.io/reload: "true"
                 type: kubernetes.io/basic-auth
                 data:
                   username: soundcore_dispatcher
@@ -168,6 +180,10 @@ spec:
             - name: soundcore-speech-role
               namespace: databases
               template:
+                metadata:
+                  labels:
+                    # CloudNativePG reloads the role password when this Secret changes or appears.
+                    cnpg.io/reload: "true"
                 type: kubernetes.io/basic-auth
                 data:
                   username: soundcore_speech
