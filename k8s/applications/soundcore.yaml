@@ -2,8 +2,8 @@
 # (second Argo source, same private repo as the `syscd-app` values source; its
 # credential is `argocd-syscd-app` in argo-support.yaml).
 #
-# Accepts one synthetic clip only (`allowedClips`). Opening it to a person's own
-# recordings (`personalUploads` + `personalAccounts`) is a separate change.
+# Who may upload (`personalUploads`, `personalAccounts`) is in the chart's
+# values-nostos.yaml, because this repository is public.
 #
 # Shared with SysCD on purpose, nothing else:
 #   - Postgres: roles soundcore_* in postgres.yaml; schema `soundcore` in
@@ -51,20 +51,17 @@ spec:
     # Chart from the syscd-app repo. Read the values in valuesObject below.
     # Pinned to a reviewed commit: it moves in the same reviewed commit as the image digest.
     - repoURL: git@github.com:yurifrl/syscd-app.git
-      targetRevision: a8dc5a42e752988a39b82ff237e92e4c051b6616
+      targetRevision: 382d5af4730e6bcadb1047fe6f98e4b4ec6683fa
       path: soundcore/deploy/chart
       helm:
         releaseName: soundcore # Deployments and Services are named soundcore-api, soundcore-worker, soundcore-audio
+        valueFiles: [values-nostos.yaml]
         valuesObject:
           enabled: true
-          # The digest in the Soundcore release summary for targetRevision.
+          # From the Soundcore release summary. The service code at targetRevision is the same.
           image: ghcr.io/yurifrl/syscd-app-soundcore@sha256:2a3f426cc4f360223cf76c7d01af16ecf3c6f641c4aee27856223a30fd64723d
           audioClaim: soundcore-audio
           audioCapacity: 8Gi
-          # Synthetic fixtures only (bytes:duration_ms:sha256, from proof/fixture.sh).
-          # Mutually exclusive with personalUploads.
-          allowedClips: "23999:5900:aa8275279628f2397b09af3d2925d45a08e4bfb72803b53c49df0d1f243904b6"
-          personalUploads: false
           temporal:
             host: syscd-temporal-frontend.syscd-app.svc.cluster.local
             port: 7233

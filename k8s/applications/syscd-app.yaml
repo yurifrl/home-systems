@@ -331,8 +331,7 @@ spec:
                         prefix: /internal/
                   directResponse:
                     status: 404
-                # Soundcore API (soundcore Application). DO NOT MERGE until soundcore is
-                # enabled and soundcore-api is Ready: until then this prefix returns 503.
+                # Soundcore API (soundcore Application).
                 # No method filter: tus PATCH/HEAD, Range and unbuffered events pass;
                 # timeout 0s keeps long event streams open. /readyz and the audio
                 # port are never routed.
