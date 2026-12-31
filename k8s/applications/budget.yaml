@@ -244,6 +244,12 @@ spec:
                             values: [rpi01]
               command: ["bun"]
               args: ["src/worker.ts"]
+              # The worker writes this file once its migrations are done. Without the
+              # probe a rollout ends the old worker while the new one can still fail.
+              readinessProbe:
+                exec:
+                  command: ["test", "-f", "/tmp/worker-ready"]
+                periodSeconds: 5
               resources:
                 requests:
                   # 20m starved the boot-time webpack bundle on a busy node: the
@@ -259,6 +265,8 @@ spec:
                 - secretRef:
                     name: budget
               env:
+                - name: WORKER_READY_FILE
+                  value: /tmp/worker-ready
                 # budget's own database (`budget_app`); wins over the item's
                 # DATABASE_URL, which still names `budget`.
                 - name: DATABASE_URL
