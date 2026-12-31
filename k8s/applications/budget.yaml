@@ -167,6 +167,16 @@ spec:
                 repository: ghcr.io/yurifrl/budget-api
                 tag: "2026.11.21"
                 pullPolicy: Always
+              # rpi01 is offsite: from there a query to Postgres takes 200 to 360 ms and
+              # connecting up to 2 s, so requests failed (2026-12-31).
+              affinity:
+                nodeAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    nodeSelectorTerms:
+                      - matchExpressions:
+                          - key: kubernetes.io/hostname
+                            operator: NotIn
+                            values: [rpi01]
               containerPort: 3100
               readinessProbe:
                 httpGet:
@@ -222,6 +232,16 @@ spec:
                 repository: ghcr.io/yurifrl/budget-api
                 tag: "2026.11.21"
                 pullPolicy: Always
+              # rpi01 is offsite: from there a query to Postgres takes 200 to 360 ms and
+              # connecting up to 2 s, so requests failed (2026-12-31).
+              affinity:
+                nodeAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    nodeSelectorTerms:
+                      - matchExpressions:
+                          - key: kubernetes.io/hostname
+                            operator: NotIn
+                            values: [rpi01]
               command: ["bun"]
               args: ["src/worker.ts"]
               resources:
