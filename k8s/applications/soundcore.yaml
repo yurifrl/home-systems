@@ -51,7 +51,7 @@ spec:
     # Chart from the syscd-app repo. Read the values in valuesObject below.
     # Pinned to a reviewed commit: it moves in the same reviewed commit as the image digest.
     - repoURL: git@github.com:yurifrl/syscd-app.git
-      targetRevision: 4a8cbcf8e1dfddfb0a98a800b38805ce72c3b192
+      targetRevision: 756a2dc7df7e84b02dd24c53c6dfddc5cdbfb8c0
       path: soundcore/deploy/chart
       helm:
         releaseName: soundcore # Deployments and Services are named soundcore-api, soundcore-worker, soundcore-audio
@@ -59,7 +59,7 @@ spec:
         valuesObject:
           enabled: true
           # From the Soundcore release summary. The service code at targetRevision is the same.
-          image: ghcr.io/yurifrl/syscd-app-soundcore@sha256:1f9b6b38607299a3d5960426dd5f8f183ca9b979cb61a9832946d4c701108512
+          image: ghcr.io/yurifrl/syscd-app-soundcore@sha256:1e0f3f2453e44b8e4308bbe4f210d957e03e5f7e2d0099859a8aa502d90bc9de
           audioClaim: soundcore-audio
           audioCapacity: 8Gi
           temporal:
