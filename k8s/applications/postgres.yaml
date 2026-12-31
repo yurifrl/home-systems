@@ -128,6 +128,12 @@ spec:
               # is the one that breaks (rebuild it), not the cluster.
               parameters:
                 max_slot_wal_keep_size: "4GB"
+                # Drop a connection whose client is gone after ~2 minutes, not the
+                # kernel's ~2 hours. Dead Substrate sessions from tp4 piled up
+                # and used the slots other apps needed (2026-12-31).
+                tcp_keepalives_idle: "60"
+                tcp_keepalives_interval: "10"
+                tcp_keepalives_count: "6"
 
             # Declarative role management (reconciled by the operator, also on
             # an existing cluster). These are the LOGIN roles Supabase services
