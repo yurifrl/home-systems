@@ -1,0 +1,28 @@
+# cluster-watch: an AI agent in a Substrate sandbox that checks the cluster every
+# hour and reports what is broken to Discord. The chart and its docs:
+# https://github.com/yurifrl/agents/tree/main/charts/cluster-watch
+#
+# The namespace stays out of the mesh: the chart's NetworkPolicy admits
+# Substrate's egress gateway by its pod, which ztunnel would hide.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-watch
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-watch
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+  source:
+    repoURL: git@github.com:yurifrl/agents.git
+    targetRevision: HEAD
+    path: charts/cluster-watch
