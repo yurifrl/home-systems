@@ -58,6 +58,13 @@ spec:
                 http:
                   fail_if_not_ssl: false
                   follow_redirects: true
+              http_401: # a service that answers, and asks for a sign-in
+                prober: http
+                timeout: 10s
+                http:
+                  valid_status_codes: [401]
+                  fail_if_not_ssl: true
+                  follow_redirects: false
               http_2xx_control_plane:
                 prober: http
                 timeout: 5s

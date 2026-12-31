@@ -1,0 +1,46 @@
+# Soundcore answers on its public address, the one phones upload to. Crashing and
+# pending pods have their own alerts (crashloop.yaml, pod-readiness.yaml); this one
+# also catches a broken route, tunnel or sign-in check. Without a sign-in the
+# healthy answer is 401.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: soundcore-probe
+  namespace: monitoring
+spec:
+  jobName: "probe/monitoring/soundcore-probe"
+  interval: 60s
+  module: http_401 # k8s/applications/blackbox-exporter.yaml
+  vmProberSpec:
+    url: blackbox-exporter-prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      targets:
+        - https://api.syscd.live/soundcore/v1/capabilities
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: soundcore-rules
+  namespace: monitoring
+  labels:
+    prometheus: k8s
+    role: alert-rules
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: soundcore.rules
+      rules:
+        # An update takes Soundcore offline for up to about 5 minutes: its audio
+        # volume moves from the old pod to the new one.
+        - alert: SoundcoreDown
+          expr: probe_success{job="probe/monitoring/soundcore-probe"} == 0
+          for: 15m
+          labels:
+            severity: critical
+            environment: production
+            service: soundcore
+          annotations:
+            summary: "Soundcore is not answering"
+            description: "Soundcore has not answered on its public address for 15 minutes. Phones keep their recordings and upload later. Check the soundcore pods, the soundcore-audio volume and the Cloudflare tunnel."
