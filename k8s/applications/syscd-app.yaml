@@ -189,6 +189,9 @@ spec:
             # syscd-app 1Password item: YOUTUBE_API_KEY); channels seeded from the
             # ourtube-channels ConfigMap via OT_CHANNELS_CONFIG_PATH.
             - name: syscd-api
+              # Pods read their secrets only when they start. Change this date to restart them after a secret changed.
+              podAnnotations:
+                secrets-changed: "2026-12-31"
               affinity: *healthy-nodes
               image:
                 repository: ghcr.io/yurifrl/syscd-app-api
@@ -243,6 +246,9 @@ spec:
             # entrypoint). No HTTP port. Image tag: imageTags.syscd-worker in
             # the syscd-app repo's k8s/values.yaml (must track syscd-api's tag).
             - name: syscd-worker
+              # Pods read their secrets only when they start. Change this date to restart them after a secret changed.
+              podAnnotations:
+                secrets-changed: "2026-12-31"
               affinity: *healthy-nodes
               image:
                 repository: ghcr.io/yurifrl/syscd-app-api
