@@ -6,7 +6,7 @@ metadata:
   name: {{ .name }}
   namespace: {{ $.Release.Namespace | default .namespace }}
 spec:
-  replicas: {{ if kindIs "invalid" .replicas }}1{{ else }}{{ .replicas }}{{ end }}
+  replicas: {{ .replicas | default 1 }}
   {{- with .strategy }}
   strategy:
     {{- toYaml . | nindent 4 }}

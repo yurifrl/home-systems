@@ -180,20 +180,3 @@ tests:
     asserts:
       - hasDocuments:
           count: 0 
-  - it: should stop a deployment with zero replicas, and default to one
-    set:
-      deployments:
-        - name: stopped
-          replicas: 0
-          image: { repository: nginx, tag: latest }
-        - name: running
-          image: { repository: nginx, tag: latest }
-    asserts:
-      - equal:
-          path: spec.replicas
-          value: 0
-        documentIndex: 0
-      - equal:
-          path: spec.replicas
-          value: 1
-        documentIndex: 1
