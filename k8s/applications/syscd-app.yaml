@@ -164,7 +164,7 @@ spec:
                   requiredDuringSchedulingIgnoredDuringExecution:
                     nodeSelectorTerms:
                       - matchExpressions:
-                          - { key: kubernetes.io/hostname, operator: NotIn, values: [macintel01] }
+                          - { key: kubernetes.io/hostname, operator: NotIn, values: [rpi01, macintel01] }
               image:
                 repository: ghcr.io/yurifrl/syscd-app
                 tag: latest
