@@ -23,6 +23,8 @@
 #     SOUNDCORE_SPEECH_DB_PASSWORD      login soundcore_speech
 #   item `syscd-app`:
 #     SOUNDCORE_SESSION_SERVICE_SECRET  shared service secret (SysCD and Soundcore)
+#   item `board-games`:
+#     OBSIDIAN_API_KEY                  key of Obsidian's Local REST API
 #
 # Storage: 8Gi longhorn-ha claim `soundcore-audio` (two copies, because phones
 # delete theirs after upload). Prune=false / Delete=false, so an Argo prune keeps it.
@@ -144,6 +146,13 @@ spec:
                 - secretKey: password
                   key: soundcore
                   property: SOUNDCORE_SPEECH_DB_PASSWORD
+            # API key of Obsidian's Local REST API, for the Export button. The field that
+            # swt used.
+            - name: soundcore-vault
+              data:
+                - secretKey: key
+                  key: board-games
+                  property: OBSIDIAN_API_KEY
             # CNPG declarative role passwords: basic-auth secrets in `databases`
             # (postgres.yaml managed.roles passwordSecret names).
             - name: soundcore-migrator-role
